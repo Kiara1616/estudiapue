@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" role="img" aria-label="MichiPue — Mascota Gato de EstudiaPue">
+  <defs>
+    <linearGradient id="bgGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#6ce010"/>
+      <stop offset="100%" stop-color="#46a302"/>
+    </linearGradient>
+    <linearGradient id="furGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ffc14d"/>
+      <stop offset="100%" stop-color="#ff9d1c"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Rounded Badge Background -->
+  <rect x="4" y="4" width="120" height="120" rx="28" fill="url(#bgGrad)"/>
+  <rect x="4" y="4" width="120" height="120" rx="28" fill="none" stroke="#3b8a00" stroke-width="4"/>
+
+  <!-- Pointy Cat Ears -->
+  <path d="M29 56 L23 19 L54 36 Z" fill="url(#furGrad)" stroke="#c96a00" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M99 56 L105 19 L74 36 Z" fill="url(#furGrad)" stroke="#c96a00" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M34 50 L30 28 L49 38 Z" fill="#ff8fa3"/>
+  <path d="M94 50 L98 28 L79 38 Z" fill="#ff8fa3"/>
+
+  <!-- Cat Head -->
+  <ellipse cx="64" cy="69" rx="40" ry="35" fill="url(#furGrad)" stroke="#c96a00" stroke-width="4"/>
+
+  <!-- Tabby Forehead Stripes -->
+  <path d="M64 36 L64 47 M54 38 L57 47 M74 38 L71 47" stroke="#d97200" stroke-width="4.5" stroke-linecap="round"/>
+
+  <!-- Soft Cream Muzzle -->
+  <ellipse cx="64" cy="80" rx="20" ry="13.5" fill="#fff4dc"/>
+
+  <!-- Rosy Cheeks -->
+  <ellipse cx="37" cy="77" rx="6.5" ry="4" fill="#ff8fa3" opacity="0.7"/>
+  <ellipse cx="91" cy="77" rx="6.5" ry="4" fill="#ff8fa3" opacity="0.7"/>
+
+  <!-- Whiskers -->
+  <g stroke="#7c2d12" stroke-width="3" stroke-linecap="round" opacity="0.82">
+    <line x1="16" y1="69" x2="32" y2="72"/>
+    <line x1="14" y1="77" x2="31" y2="77"/>
+    <line x1="17" y1="85" x2="32" y2="82"/>
+    <line x1="112" y1="69" x2="96" y2="72"/>
+    <line x1="114" y1="77" x2="97" y2="77"/>
+    <line x1="111" y1="85" x2="96" y2="82"/>
+  </g>
+
+  <!-- Big Glossy Cat Eyes -->
+  <circle cx="48" cy="65" r="8.2" fill="#1e293b"/>
+  <circle cx="80" cy="65" r="8.2" fill="#1e293b"/>
+  <circle cx="45.2" cy="61.8" r="3.1" fill="#ffffff"/>
+  <circle cx="77.2" cy="61.8" r="3.1" fill="#ffffff"/>
+  <circle cx="50.8" cy="68.2" r="1.5" fill="#ffffff" opacity="0.85"/>
+  <circle cx="82.8" cy="68.2" r="1.5" fill="#ffffff" opacity="0.85"/>
+
+  <!-- Pink Nose -->
+  <path d="M59 72.5 L69 72.5 L64 78.2 Z" fill="#ff5c8a" stroke="#d9386a" stroke-width="1.6" stroke-linejoin="round"/>
+
+  <!-- Cute Cat Smile (:3) -->
+  <path d="M56 79 Q60 85 64 80 Q68 85 72 79" fill="none" stroke="#6b3410" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- Green Collar & Gold Bell -->
+  <path d="M38 99 Q64 109 90 99" fill="none" stroke="#2d6e00" stroke-width="9" stroke-linecap="round"/>
+  <path d="M38 98.5 Q64 108.5 90 98.5" fill="none" stroke="#58cc02" stroke-width="6" stroke-linecap="round"/>
+  <circle cx="64" cy="108" r="7.5" fill="#ffc800" stroke="#cc8800" stroke-width="2.5"/>
+  <circle cx="64" cy="109.2" r="2" fill="#7c2d12"/>
+</svg>

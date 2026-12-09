@@ -1,0 +1,98 @@
+{
+  "name": "EstudiaPue — IA Unidad III",
+  "short_name": "EstudiaPue",
+  "description": "PWA gamificada estilo Duolingo para dominar IA Unidad III: Prompt Engineering, LangChain LCEL, Chatbots y Agentes con Tool Calling.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "theme_color": "#58cc02",
+  "background_color": "#ffffff",
+  "lang": "es",
+  "categories": ["education"],
+  "icons": [
+    {
+      "src": "/icons/icon-48.png",
+      "sizes": "48x48",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-72.png",
+      "sizes": "72x72",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-96.png",
+      "sizes": "96x96",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-144.png",
+      "sizes": "144x144",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icons/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Simulacro de Examen",
+      "short_name": "Examen",
+      "description": "Pon a prueba tus conocimientos con un simulacro cronometrado",
+      "url": "/?mode=exam",
+      "icons": [
+        {
+          "src": "/icons/icon-96.png",
+          "sizes": "96x96",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Repasar Errores",
+      "short_name": "Errores",
+      "description": "Refuerza tus preguntas falladas hasta dominarlas",
+      "url": "/?mode=mistakes",
+      "icons": [
+        {
+          "src": "/icons/icon-96.png",
+          "sizes": "96x96",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Flashcards 3D",
+      "short_name": "Flashcards",
+      "description": "Repasa conceptos clave de IA Unidad III con tarjetas 3D",
+      "url": "/?mode=flashcards",
+      "icons": [
+        {
+          "src": "/icons/icon-96.png",
+          "sizes": "96x96",
+          "type": "image/png"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>EstudiaPue — IA Unidad III | Prompting, LCEL, Chatbots y Agentes</title>
+  <meta
+    name="description"
+    content="PWA gamificada estilo Duolingo para dominar IA Unidad III: Prompt Engineering, LangChain LCEL, Chatbots y Agentes con Tool Calling."
+  />
+  <meta name="theme-color" content="#58cc02" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="EstudiaPue" />
+
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="icons/favicon.svg" />
+  <link rel="apple-touch-icon" href="icons/icon-192.png" />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600&family=Nunito:wght@600;700;800;900&display=swap"
+    rel="stylesheet"
+  />
+
+  <script>
+    (function () {
+      try {
+        var raw = localStorage.getItem('estudiapue_state_v1');
+        if (raw) {
+          var parsed = JSON.parse(raw);
+          if (parsed && parsed.settings && parsed.settings.theme === 'dark') {
+            document.documentElement.setAttribute('data-theme', 'dark');
+          }
+        }
+      } catch (e) {}
+    })();
+  </script>
+
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <div id="appShell" class="app-shell">
+    <!-- ==================== LEFT NAVIGATION RAIL (DESKTOP) ==================== -->
+    <aside class="nav-rail" aria-label="Navegación principal">
+      <button type="button" class="brand-btn" data-nav="path" aria-label="Ir al inicio EstudiaPue">
+        <span class="brand-mascot" id="brandMascotDesktop"></span>
+        <span class="brand-text">
+          <span class="brand-name">EstudiaPue</span>
+          <span class="brand-sub">IA · Unidad III</span>
+        </span>
+      </button>
+
+      <nav class="rail-nav">
+        <button type="button" class="nav-item active" data-nav="path">
+          <span class="nav-icon" aria-hidden="true">🗺️</span>
+          <span class="nav-label">Ruta</span>
+        </button>
+        <button type="button" class="nav-item" data-nav="rapid">
+          <span class="nav-icon" aria-hidden="true">⚡</span>
+          <span class="nav-label">Modo Rápido</span>
+        </button>
+        <button type="button" class="nav-item" data-nav="exam">
+          <span class="nav-icon" aria-hidden="true">📝</span>
+          <span class="nav-label">Simulacro</span>
+        </button>
+        <button type="button" class="nav-item" data-nav="mistakes">
+          <span class="nav-icon" aria-hidden="true">🩹</span>
+          <span class="nav-label">Errores</span>
+          <span class="nav-badge hidden" id="navMistakesBadge">0</span>
+        </button>
+        <button type="button" class="nav-item" data-nav="flashcards">
+          <span class="nav-icon" aria-hidden="true">🃏</span>
+          <span class="nav-label">Flashcards 3D</span>
+        </button>
+        <button type="button" class="nav-item" data-nav="cheatsheet">
+          <span class="nav-icon" aria-hidden="true">📖</span>
+          <span class="nav-label">Guía Rápida</span>
+        </button>
+        <button type="button" class="nav-item" data-nav="profile">
+          <span class="nav-icon" aria-hidden="true">🏆</span>
+          <span class="nav-label">Perfil &amp; Logros</span>
+        </button>
+      </nav>
+
+      <div class="rail-footer">
+        <button type="button" class="rail-util-btn" id="btnThemeDesktop" title="Cambiar tema claro/oscuro">
+          <span class="util-icon" id="themeIconDesktop">🌙</span>
+          <span class="util-label" id="themeLabelDesktop">Modo oscuro</span>
+        </button>
+        <button type="button" class="rail-util-btn" id="btnSoundDesktop" title="Activar o silenciar sonidos">
+          <span class="util-icon" id="soundIconDesktop">🔊</span>
+          <span class="util-label" id="soundLabelDesktop">Sonido ON</span>
+        </button>
+        <button type="button" class="rail-util-btn" id="btnHeartsDesktop" title="Alternar modo desafío con 5 vidas">
+          <span class="util-icon" id="heartsIconDesktop">❤️</span>
+          <span class="util-label" id="heartsLabelDesktop">Vidas: ∞</span>
+        </button>
+        <button type="button" class="rail-util-btn" id="btnStrictDesktop" title="Alternar Modo Escrito estricto (oculta banco de palabras en completar)">
+          <span class="util-icon" id="strictIconDesktop">✍️</span>
+          <span class="util-label" id="strictLabelDesktop">Escrito: Fichas ON</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- ==================== MOBILE STICKY TOPBAR ==================== -->
+    <header class="mobile-topbar">
+      <button type="button" class="mobile-brand" data-nav="path" aria-label="Inicio EstudiaPue">
+        <span class="mobile-brand-icon" id="brandMascotMobile"></span>
+        <span class="mobile-brand-name">EstudiaPue</span>
+      </button>
+
+      <div class="mobile-pills">
+        <span class="stat-pill pill-streak" title="Racha diaria">
+          🔥 <strong id="mobStreak">0</strong>
+        </span>
+        <span class="stat-pill pill-xp" title="XP Total">
+          ⚡ <strong id="mobXp">0</strong>
+        </span>
+        <button type="button" class="stat-pill pill-hearts" id="btnHeartsMobile" title="Alternar modo vidas">
+          ❤️ <strong id="mobHearts">∞</strong>
+        </button>
+      </div>
+
+      <div class="mobile-actions">
+        <button type="button" class="icon-circle-btn" data-nav="cheatsheet" title="Guía Rápida" aria-label="Guía Rápida">
+          📖
+        </button>
+        <button type="button" class="icon-circle-btn" id="btnSoundMobile" title="Sonido" aria-label="Alternar sonido">
+          🔊
+        </button>
+        <button type="button" class="icon-circle-btn" id="btnThemeMobile" title="Tema" aria-label="Alternar tema">
+          🌙
+        </button>
+      </div>
+    </header>
+
+    <!-- ==================== MAIN ARENA ==================== -->
+    <main id="mainArena" class="main-arena">
+      <section id="view-path" class="view active" aria-label="Ruta de Aprendizaje"></section>
+      <section id="view-lesson" class="view" aria-label="Lección Gamificada"></section>
+      <section id="view-results" class="view" aria-label="Resultados de la sesión"></section>
+      <section id="view-rapid" class="view" aria-label="Modo Rápido"></section>
+      <section id="view-exam" class="view" aria-label="Simulacro de Examen"></section>
+      <section id="view-mistakes" class="view" aria-label="Repasar Errores"></section>
+      <section id="view-flashcards" class="view" aria-label="Flashcards 3D"></section>
+      <section id="view-cheatsheet" class="view" aria-label="Guía Rápida y Glosario"></section>
+      <section id="view-profile" class="view" aria-label="Perfil, Logros e Historial"></section>
+    </main>
+
+    <!-- ==================== RIGHT GAMIFICATION RAIL (DESKTOP) ==================== -->
+    <aside class="gamify-rail" aria-label="Progreso y estadísticas">
+      <div id="gamifyRailContent" class="gamify-rail-content"></div>
+    </aside>
+
+    <!-- ==================== MOBILE FIXED BOTTOM TAB BAR ==================== -->
+    <nav class="mobile-tabbar" aria-label="Navegación móvil">
+      <button type="button" class="tab-item active" data-nav="path">
+        <span class="tab-icon" aria-hidden="true">🗺️</span>
+        <span class="tab-label">Ruta</span>
+      </button>
+      <button type="button" class="tab-item" data-nav="rapid">
+        <span class="tab-icon" aria-hidden="true">⚡</span>
+        <span class="tab-label">Rápido</span>
+      </button>
+      <button type="button" class="tab-item" data-nav="exam">
+        <span class="tab-icon" aria-hidden="true">📝</span>
+        <span class="tab-label">Examen</span>
+      </button>
+      <button type="button" class="tab-item" data-nav="mistakes">
+        <span class="tab-icon-wrap">
+          <span class="tab-icon" aria-hidden="true">🩹</span>
+          <span class="tab-badge hidden" id="mobMistakesBadge">0</span>
+        </span>
+        <span class="tab-label">Errores</span>
+      </button>
+      <button type="button" class="tab-item" data-nav="flashcards">
+        <span class="tab-icon" aria-hidden="true">🃏</span>
+        <span class="tab-label">Cartas</span>
+      </button>
+      <button type="button" class="tab-item" data-nav="profile">
+        <span class="tab-icon" aria-hidden="true">🏆</span>
+        <span class="tab-label">Perfil</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- ==================== GLOBAL MODALS, TOASTS & FILE INPUTS ==================== -->
+  <div id="modalRoot" class="modal-root hidden" role="dialog" aria-modal="true" aria-hidden="true"></div>
+  <div id="toastStack" class="toast-stack" aria-live="polite"></div>
+
+  <div id="swUpdateToast" class="sw-toast hidden" role="status">
+    <span class="sw-toast-text">✨ Nueva versión de EstudiaPue disponible</span>
+    <div class="sw-toast-actions">
+      <button type="button" class="btn btn-green btn-sm" id="btnSwUpdate">Actualizar</button>
+      <button type="button" class="btn btn-ghost btn-sm" id="btnSwDismiss" aria-label="Cerrar">✕</button>
+    </div>
+  </div>
+
+  <input type="file" id="fileImportProgress" accept=".json,application/json" hidden />
+  <input type="file" id="fileImportPack" accept=".json,application/json" hidden />
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

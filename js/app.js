@@ -1,0 +1,4693 @@
+/**
+ * EstudiaPue — Main Application Controller
+ * Gamified Duolingo-style PWA for IA Unidad III (Prompting, LCEL, Chatbots & Agents)
+ */
+
+import { Storage, RANKS, ACHIEVEMENTS } from './storage.js';
+import { SoundEngine } from './sound.js';
+import { escapeHtml, highlightPython, formatPromptText } from './highlighter.js';
+import {
+  getAllLabs,
+  getLabById,
+  getAllQuestions,
+  getQuestionsBySection,
+  getAllFlashcards,
+  getAllCheatsheet,
+  checkFillAnswer,
+  validateCustomPack,
+} from './data/index.js';
+
+/* ==========================================================================
+   1. UTILITIES & HELPERS
+   ========================================================================== */
+
+const SECTION_ICONS = ['⚡', '💬', '🧩', '🔥', '🛠️', '🚀', '🧠', '🎯'];
+const CONFETTI_COLORS = ['#58cc02', '#1cb0f6', '#ce82ff', '#ff9600', '#ffc800', '#ff4b4b'];
+
+function getQuestionText(q) {
+  return q?.prompt || q?.question || '';
+}
+
+function getFillAccepted(q) {
+  if (!q) return [];
+  if (Array.isArray(q.acceptedAnswers) && q.acceptedAnswers.length) return q.acceptedAnswers;
+  if (Array.isArray(q.accepted) && q.accepted.length) return q.accepted;
+  if (typeof q.accepted === 'string' && q.accepted) return [q.accepted];
+  if (q.answer !== undefined && q.answer !== null) return [String(q.answer)];
+  return [];
+}
+
+function getQuestionTypeLabel(type) {
+  const map = {
+    mcq: 'Opción múltiple',
+    code: 'Análisis de código',
+    tf: 'Verdadero / Falso',
+    fill: 'Completar código',
+    order: 'Ordenar pasos',
+    match: 'Emparejar',
+  };
+  return map[type] || 'Pregunta';
+}
+
+function getDifficultyLabel(diff) {
+  if (diff === 'easy') return 'Fácil';
+  if (diff === 'hard') return 'Difícil';
+  return 'Media';
+}
+
+function shuffleArray(arr) {
+  const copy = [...arr];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
+function darkenHex(hex, amount = 32) {
+  if (typeof hex !== 'string' || !/^#[0-9a-fA-F]{6}$/.test(hex)) return '#46a302';
+  const num = parseInt(hex.slice(1), 16);
+  const r = Math.max(0, ((num >> 16) & 255) - amount);
+  const g = Math.max(0, ((num >> 8) & 255) - amount);
+  const b = Math.max(0, (num & 255) - amount);
+  return `#${((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1)}`;
+}
+
+function formatDuration(totalSec) {
+  const s = Math.max(0, Math.round(Number(totalSec) || 0));
+  const mins = Math.floor(s / 60);
+  const secs = s % 60;
+  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+}
+
+function formatDateShort(iso) {
+  if (!iso) return '';
+  try {
+    const d = new Date(iso);
+    return d.toLocaleDateString('es-PE', {
+      day: '2-digit',
+      month: 'short',
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+  } catch {
+    return '';
+  }
+}
+
+function getCorrectAnswerSummary(q) {
+  if (!q) return '';
+  if (q.type === 'mcq' || q.type === 'code') {
+    const idx = Number(q.answer);
+    return Array.isArray(q.options) && q.options[idx] !== undefined ? q.options[idx] : '';
+  }
+  if (q.type === 'tf') {
+    return Boolean(q.answer) ? 'Verdadero' : 'Falso';
+  }
+  if (q.type === 'fill') {
+    const acc = getFillAccepted(q);
+    return acc[0] || '';
+  }
+  if (q.type === 'order') {
+    return Array.isArray(q.items)
+      ? q.items.map((item, i) => `${i + 1}. ${item}`).join(' → ')
+      : '';
+  }
+  if (q.type === 'match') {
+    return Array.isArray(q.pairs)
+      ? q.pairs.map((p) => `${p.left} ↔ ${p.right}`).join(' · ')
+      : '';
+  }
+  return '';
+}
+
+function renderCodeBlock(code, { copyable = false, label = 'Python · LangChain' } = {}) {
+  if (!code) return '';
+  const encoded = copyable ? escapeHtml(encodeURIComponent(code)) : '';
+  return `
+    <div class="code-block-wrap">
+      <div class="code-block-header">
+        <span>${escapeHtml(label)}</span>
+        ${
+          copyable
+            ? `<button type="button" class="code-copy-btn" data-copy-code="${encoded}">📋 Copiar código</button>`
+            : ''
+        }
+      </div>
+      <pre class="code-block"><code>${highlightPython(code)}</code></pre>
+    </div>
+  `;
+}
+
+/**
+ * Reactive SVG Mascot: MichiPue (Kawaii Cat: happy | excited | thinking | oops)
+ */
+export function renderPueBot(mood = 'happy', size = 64) {
+  const animClass =
+    mood === 'excited'
+      ? 'puebot-excited'
+      : mood === 'oops'
+        ? 'puebot-oops'
+        : 'puebot-float';
+
+  const furFill = mood === 'oops' ? '#ffb84d' : '#ffad33';
+  const furStroke = '#d97706';
+  const stripeFill = '#e07b00';
+  const earInner = '#ff8fa3';
+  const cheekFill = mood === 'oops' ? '#ff6b8b' : '#ff8fa3';
+  const collarFill = mood === 'oops' ? '#1cb0f6' : '#58cc02';
+  const collarStroke = mood === 'oops' ? '#1488c2' : '#46a302';
+
+  let eyesMarkup = `
+    <circle cx="27" cy="37" r="4.6" fill="#1e293b" />
+    <circle cx="45" cy="37" r="4.6" fill="#1e293b" />
+    <circle cx="25.5" cy="35.2" r="1.8" fill="#ffffff" />
+    <circle cx="43.5" cy="35.2" r="1.8" fill="#ffffff" />
+    <circle cx="28.6" cy="38.8" r="0.9" fill="#ffffff" opacity="0.85" />
+    <circle cx="46.6" cy="38.8" r="0.9" fill="#ffffff" opacity="0.85" />
+  `;
+  let mouthMarkup = `
+    <path d="M31.5 44.5 Q33.8 48 36 45 Q38.2 48 40.5 44.5" fill="none" stroke="#6b3410" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+  `;
+  let extraMarkup = '';
+
+  if (mood === 'excited') {
+    eyesMarkup = `
+      <path d="M22.5 38 Q27 31.5 31.5 38" fill="none" stroke="#1e293b" stroke-width="3" stroke-linecap="round" />
+      <path d="M40.5 38 Q45 31.5 49.5 38" fill="none" stroke="#1e293b" stroke-width="3" stroke-linecap="round" />
+    `;
+    mouthMarkup = `
+      <path d="M31.5 44 Q33.8 47.2 36 44.8 Q38.2 47.2 40.5 44" fill="none" stroke="#6b3410" stroke-width="2.2" stroke-linecap="round" />
+      <path d="M33.2 45.8 Q36 51.5 38.8 45.8 Z" fill="#ff5c8a" />
+    `;
+    extraMarkup = `
+      <path d="M9 17 L11 12 L13 17 L18 19 L13 21 L11 26 L9 21 L4 19 Z" fill="#ffc800" />
+      <circle cx="62" cy="14" r="2.8" fill="#58cc02" />
+      <circle cx="64" cy="24" r="2" fill="#1cb0f6" />
+    `;
+  } else if (mood === 'thinking') {
+    eyesMarkup = `
+      <circle cx="27" cy="36.5" r="4.5" fill="#1e293b" />
+      <circle cx="45" cy="36.5" r="4.5" fill="#1e293b" />
+      <circle cx="28.6" cy="34.8" r="1.7" fill="#ffffff" />
+      <circle cx="46.6" cy="34.8" r="1.7" fill="#ffffff" />
+      <line x1="22" y1="29.5" x2="31" y2="30.5" stroke="#92400e" stroke-width="2.2" stroke-linecap="round" />
+      <line x1="41" y1="30.5" x2="50" y2="28" stroke="#92400e" stroke-width="2.2" stroke-linecap="round" />
+    `;
+    mouthMarkup = `
+      <path d="M33 46 Q36 44.5 39.5 46" fill="none" stroke="#6b3410" stroke-width="2.2" stroke-linecap="round" />
+    `;
+    extraMarkup = `
+      <circle cx="60" cy="17" r="3.4" fill="#1cb0f6" opacity="0.88" />
+      <circle cx="66" cy="10" r="2.1" fill="#1cb0f6" opacity="0.6" />
+    `;
+  } else if (mood === 'oops') {
+    eyesMarkup = `
+      <path d="M23 34 L30 37.5 L23 41" fill="none" stroke="#1e293b" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" />
+      <path d="M49 34 L42 37.5 L49 41" fill="none" stroke="#1e293b" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" />
+    `;
+    mouthMarkup = `
+      <ellipse cx="36" cy="46.8" rx="3.4" ry="2.8" fill="#ff5c8a" stroke="#6b3410" stroke-width="1.6" />
+    `;
+    extraMarkup = `
+      <path d="M58 24 Q61.5 18 58 13 Q54.5 18 58 24 Z" fill="#1cb0f6" />
+    `;
+  }
+
+  return `
+    <svg class="puebot-svg ${animClass}" width="${size}" height="${size}" viewBox="0 0 72 72" aria-hidden="true">
+      ${extraMarkup}
+      <!-- Cute curled tail -->
+      <path d="M56 54 Q67 52 66 40 Q65.5 34 61 35" fill="none" stroke="${furFill}" stroke-width="6" stroke-linecap="round" />
+      <path d="M56 54 Q67 52 66 40 Q65.5 34 61 35" fill="none" stroke="${furStroke}" stroke-width="2" stroke-linecap="round" opacity="0.45" />
+
+      <!-- Pointy Cat Ears -->
+      <path d="M16 32 L13 11 L30 20 Z" fill="${furFill}" stroke="${furStroke}" stroke-width="2.6" stroke-linejoin="round" />
+      <path d="M56 32 L59 11 L42 20 Z" fill="${furFill}" stroke="${furStroke}" stroke-width="2.6" stroke-linejoin="round" />
+      <path d="M18.5 28 L16.8 15.8 L26.8 21.5 Z" fill="${earInner}" />
+      <path d="M53.5 28 L55.2 15.8 L45.2 21.5 Z" fill="${earInner}" />
+
+      <!-- Round Cat Head -->
+      <ellipse cx="36" cy="39" rx="23.5" ry="20.5" fill="${furFill}" stroke="${furStroke}" stroke-width="2.6" />
+
+      <!-- Forehead Tabby Stripes -->
+      <path d="M36 19.5 L36 26 M30.5 20.8 L32 26 M41.5 20.8 L40 26" stroke="${stripeFill}" stroke-width="2.6" stroke-linecap="round" />
+
+      <!-- Soft Cream Muzzle -->
+      <ellipse cx="36" cy="45.5" rx="11.5" ry="7.8" fill="#fff4dc" />
+
+      <!-- Rosy Cheeks -->
+      <ellipse cx="20.5" cy="43.5" rx="3.8" ry="2.3" fill="${cheekFill}" opacity="0.65" />
+      <ellipse cx="51.5" cy="43.5" rx="3.8" ry="2.3" fill="${cheekFill}" opacity="0.65" />
+
+      <!-- Whiskers -->
+      <g stroke="#92400e" stroke-width="1.8" stroke-linecap="round" opacity="0.78">
+        <line x1="8" y1="39.5" x2="17" y2="41" />
+        <line x1="7" y1="44" x2="16.5" y2="44" />
+        <line x1="9" y1="48.5" x2="17.5" y2="46.8" />
+        <line x1="64" y1="39.5" x2="55" y2="41" />
+        <line x1="65" y1="44" x2="55.5" y2="44" />
+        <line x1="63" y1="48.5" x2="54.5" y2="46.8" />
+      </g>
+
+      <!-- Eyes -->
+      ${eyesMarkup}
+
+      <!-- Cute Pink Triangle Nose -->
+      <path d="M33.2 41.2 L38.8 41.2 L36 44.3 Z" fill="#ff5c8a" stroke="#d9386a" stroke-width="1" stroke-linejoin="round" />
+
+      <!-- Mouth -->
+      ${mouthMarkup}
+
+      <!-- EstudiaPue Green Collar & Golden Bell -->
+      <path d="M21 56 Q36 62 51 56" fill="none" stroke="${collarStroke}" stroke-width="6.5" stroke-linecap="round" />
+      <path d="M21 55.5 Q36 61.5 51 55.5" fill="none" stroke="${collarFill}" stroke-width="4.5" stroke-linecap="round" />
+      <circle cx="36" cy="61.5" r="4.6" fill="#ffc800" stroke="#cc8800" stroke-width="1.8" />
+      <circle cx="36" cy="62.2" r="1.2" fill="#92400e" />
+
+      <!-- Little Cat Paws -->
+      <ellipse cx="25" cy="63.5" rx="4.6" ry="3.2" fill="#fff4dc" stroke="${furStroke}" stroke-width="2" />
+      <ellipse cx="47" cy="63.5" rx="4.6" ry="3.2" fill="#fff4dc" stroke="${furStroke}" stroke-width="2" />
+    </svg>
+  `;
+}
+
+function showToast(message, type = 'success', icon = '✨') {
+  const stack = document.getElementById('toastStack');
+  if (!stack) return;
+  const el = document.createElement('div');
+  el.className = `toast-item toast-${type}`;
+  el.innerHTML = `<span>${icon}</span><span>${escapeHtml(message)}</span>`;
+  stack.appendChild(el);
+  setTimeout(() => {
+    el.style.opacity = '0';
+    el.style.transform = 'translateY(-6px)';
+    el.style.transition = 'opacity 0.25s ease, transform 0.25s ease';
+    setTimeout(() => el.remove(), 260);
+  }, 3400);
+}
+
+function announceAchievements(unlocked = []) {
+  if (!Array.isArray(unlocked) || unlocked.length === 0) return;
+  SoundEngine.playAchievement();
+  for (const ach of unlocked) {
+    showToast(`¡Logro desbloqueado! ${ach.title}`, 'gold', ach.icon || '🏆');
+  }
+}
+
+/* ==========================================================================
+   2. MODAL HELPER
+   ========================================================================== */
+
+function openModal({ title, bodyHtml, actions = [] }) {
+  const root = document.getElementById('modalRoot');
+  if (!root) return;
+
+  const actionsHtml = actions
+    .map(
+      (a, idx) =>
+        `<button type="button" class="btn ${a.cls || 'btn-surface'}" data-modal-action="${idx}">${escapeHtml(a.label)}</button>`
+    )
+    .join('');
+
+  root.innerHTML = `
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 class="modal-title">${escapeHtml(title)}</h3>
+        <button type="button" class="lesson-close-btn" data-modal-close aria-label="Cerrar">✕</button>
+      </div>
+      <div class="modal-body">${bodyHtml}</div>
+      <div class="modal-actions">${actionsHtml}</div>
+    </div>
+  `;
+
+  root.classList.remove('hidden');
+  root.setAttribute('aria-hidden', 'false');
+
+  root.onclick = (e) => {
+    if (e.target === root || e.target.closest('[data-modal-close]')) {
+      closeModal();
+      return;
+    }
+    const actBtn = e.target.closest('[data-modal-action]');
+    if (actBtn) {
+      const idx = Number(actBtn.dataset.modalAction);
+      const act = actions[idx];
+      if (act && typeof act.onClick === 'function') {
+        act.onClick();
+      }
+      if (!act?.keepOpen) closeModal();
+    }
+  };
+}
+
+function closeModal() {
+  const root = document.getElementById('modalRoot');
+  if (!root) return;
+  root.classList.add('hidden');
+  root.setAttribute('aria-hidden', 'true');
+  root.innerHTML = '';
+  root.onclick = null;
+}
+
+/* ==========================================================================
+   3. APPLICATION STATE
+   ========================================================================== */
+
+const AppState = {
+  currentView: 'path',
+  pathScope: 'all',
+
+  lesson: null,
+  results: null,
+
+  rapid: {
+    lab: 'all',
+    difficulty: 'all',
+    type: 'all',
+    search: '',
+    hideChips: null, // null = follow Storage.getSettings().strictWritten
+    chipsRevealed: new Set(),
+    fillDrafts: {}, // qId -> draft string
+    answers: {}, // qId -> { status: 'correct'|'wrong'|'skipped', ... }
+    orderState: {}, // qId -> { bank: [], placed: [] }
+    matchState: {}, // qId -> { leftOrder, rightOrder, selectedLeft, matched: Set, wrongPair, errors }
+    hintsOpen: new Set(),
+    startedAt: Date.now(),
+  },
+
+  exam: {
+    phase: 'config', // 'config' | 'active' | 'report'
+    format: 'mixed', // 'mixed' | 'written'
+    scope: 'all',
+    length: 15,
+    minutes: 15,
+    questions: [],
+    currentIndex: 0,
+    answers: {}, // qId -> user answer payload
+    flagged: new Set(),
+    orderBank: {}, // qId -> shuffled indices
+    matchMeta: {}, // qId -> { rightOrder: [...] }
+    remainingSec: 900,
+    startedAt: 0,
+    timerId: null,
+    report: null,
+    reviewFilter: 'all', // 'all' | 'wrong'
+  },
+
+  flashcards: {
+    lab: 'all',
+    filterStatus: 'all', // 'all' | 'review' | 'known'
+    cards: [],
+    index: 0,
+    flipped: false,
+  },
+
+  cheatsheet: {
+    lab: 'all',
+    search: '',
+  },
+
+  swWaiting: null,
+};
+
+/* ==========================================================================
+   4. GLOBAL CHROME, THEME, SOUND, HEARTS & SIDEBAR
+   ========================================================================== */
+
+function applySettingsToDom() {
+  const settings = Storage.getSettings();
+  document.documentElement.setAttribute('data-theme', settings.theme);
+  SoundEngine.setEnabled(settings.sound);
+
+  const metaTheme = document.querySelector('meta[name="theme-color"]');
+  if (metaTheme) {
+    metaTheme.setAttribute('content', settings.theme === 'dark' ? '#131f24' : '#58cc02');
+  }
+
+  const isDark = settings.theme === 'dark';
+  const themeIcon = isDark ? '☀️' : '🌙';
+  const themeLabel = isDark ? 'Modo claro' : 'Modo oscuro';
+
+  const setTxt = (id, txt) => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = txt;
+  };
+
+  setTxt('themeIconDesktop', themeIcon);
+  setTxt('themeLabelDesktop', themeLabel);
+  setTxt('btnThemeMobile', themeIcon);
+
+  const soundIcon = settings.sound ? '🔊' : '🔇';
+  setTxt('soundIconDesktop', soundIcon);
+  setTxt('soundLabelDesktop', settings.sound ? 'Sonido ON' : 'Silencio');
+  setTxt('btnSoundMobile', soundIcon);
+
+  const heartsTxt = settings.heartsMode ? 'Vidas: 5 (Desafío)' : 'Vidas: ∞ (Práctica)';
+  setTxt('heartsLabelDesktop', heartsTxt);
+  setTxt('mobHearts', settings.heartsMode ? '5' : '∞');
+
+  const btnHeartsDesktop = document.getElementById('btnHeartsDesktop');
+  if (btnHeartsDesktop) btnHeartsDesktop.classList.toggle('active-mode', settings.heartsMode);
+  const btnHeartsMobile = document.getElementById('btnHeartsMobile');
+  if (btnHeartsMobile) btnHeartsMobile.classList.toggle('active-mode', settings.heartsMode);
+
+  const strictTxt = settings.strictWritten ? 'Escrito: Sin fichas' : 'Escrito: Fichas ON';
+  setTxt('strictLabelDesktop', strictTxt);
+  const btnStrictDesktop = document.getElementById('btnStrictDesktop');
+  if (btnStrictDesktop) btnStrictDesktop.classList.toggle('active-strict', settings.strictWritten);
+}
+
+function syncGlobalStats() {
+  const state = Storage.getState();
+  const mistakesCount = Storage.getMistakeIds().length;
+
+  const mobStreak = document.getElementById('mobStreak');
+  const mobXp = document.getElementById('mobXp');
+  if (mobStreak) mobStreak.textContent = String(state.streak || 0);
+  if (mobXp) mobXp.textContent = String(state.xp || 0);
+
+  for (const id of ['navMistakesBadge', 'mobMistakesBadge']) {
+    const badge = document.getElementById(id);
+    if (!badge) continue;
+    badge.textContent = String(mistakesCount);
+    badge.classList.toggle('hidden', mistakesCount === 0);
+  }
+
+  renderSidebarStats();
+}
+
+function renderSidebarStats() {
+  const container = document.getElementById('gamifyRailContent');
+  if (!container) return;
+
+  const state = Storage.getState();
+  const settings = state.settings;
+  const rankProg = Storage.getNextRankProgress();
+  const mistakesCount = Storage.getMistakeIds().length;
+
+  const dailyGoal = settings.dailyGoal || 100;
+  const dailyXp = state.dailyXp || 0;
+  const dailyPct = Math.min(100, Math.round((dailyXp / dailyGoal) * 100));
+  const radius = 27;
+  const circumference = 2 * Math.PI * radius;
+  const dashOffset = circumference * (1 - dailyPct / 100);
+
+  container.innerHTML = `
+    <div class="stat-pills-row">
+      <div class="rail-stat-chip ${state.streak > 0 ? 'streak-on' : ''}" title="Racha de días seguidos">
+        <span class="chip-val">🔥 ${state.streak || 0}</span>
+        <span class="chip-lbl">Racha</span>
+      </div>
+      <div class="rail-stat-chip xp-chip" title="Experiencia acumulada">
+        <span class="chip-val">⚡ ${state.xp || 0}</span>
+        <span class="chip-lbl">XP Total</span>
+      </div>
+      <button type="button" class="rail-stat-chip ${settings.heartsMode ? 'hearts-active' : ''}" data-toggle-hearts title="Cambiar entre 5 vidas o práctica infinita">
+        <span class="chip-val">❤️ ${settings.heartsMode ? '5' : '∞'}</span>
+        <span class="chip-lbl">${settings.heartsMode ? 'Desafío' : 'Práctica'}</span>
+      </button>
+    </div>
+
+    <button
+      type="button"
+      class="rail-strict-toggle ${settings.strictWritten ? 'strict-active' : ''}"
+      data-toggle-strict
+      title="Ocultar banco de palabras en preguntas de completar (simula examen escrito real)"
+      aria-pressed="${settings.strictWritten ? 'true' : 'false'}"
+    >
+      <span class="strict-toggle-left">
+        <span aria-hidden="true">✍️</span>
+        <span>Modo Escrito (sin fichas)</span>
+      </span>
+      <span class="strict-toggle-pill">${settings.strictWritten ? 'ON' : 'OFF'}</span>
+    </button>
+
+    <div class="rail-card">
+      <div class="rail-card-title">
+        <span>🎯 Meta diaria</span>
+        <span style="color:var(--green-text)">${dailyPct}%</span>
+      </div>
+      <div class="daily-goal-wrap">
+        <div class="goal-ring-box">
+          <svg class="goal-ring-svg" viewBox="0 0 68 68">
+            <circle class="goal-ring-bg" cx="34" cy="34" r="${radius}" />
+            <circle class="goal-ring-fg" cx="34" cy="34" r="${radius}"
+              stroke-dasharray="${circumference.toFixed(1)}"
+              stroke-dashoffset="${dashOffset.toFixed(1)}" />
+          </svg>
+          <span class="goal-ring-pct">${dailyPct}%</span>
+        </div>
+        <div class="daily-goal-info">
+          <div class="daily-goal-nums">${dailyXp} / ${dailyGoal} XP</div>
+          <div class="daily-goal-sub">
+            ${dailyPct >= 100 ? '¡Meta diaria completada! 🌟' : `Te faltan ${Math.max(0, dailyGoal - dailyXp)} XP hoy`}
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="rail-card">
+      <div class="rail-card-title">
+        <span>🏅 Tu Rango</span>
+        <span style="font-size:0.78rem;color:var(--text-muted)">${state.achievements.length}/${ACHIEVEMENTS.length} logros</span>
+      </div>
+      <div class="rank-row">
+        <span class="rank-icon-bubble" style="border-color:${rankProg.currentRank.color}">${rankProg.currentRank.icon}</span>
+        <div>
+          <div class="rank-title">${escapeHtml(rankProg.currentRank.title)}</div>
+          <div class="rank-sub">
+            ${
+              rankProg.isMax
+                ? '¡Nivel máximo alcanzado!'
+                : `${rankProg.xpToNext} XP para ${escapeHtml(rankProg.nextRank.title)}`
+            }
+          </div>
+        </div>
+      </div>
+      <div class="progress-track">
+        <div class="progress-fill" style="width:${rankProg.percent}%;background:${rankProg.currentRank.color}"></div>
+      </div>
+    </div>
+
+    ${
+      mistakesCount > 0
+        ? `
+      <div class="rail-card" style="border-color:var(--red);background:var(--red-soft)">
+        <div class="rail-card-title" style="color:var(--red-text)">
+          <span>🩹 Cola de Errores</span>
+          <span>${mistakesCount}</span>
+        </div>
+        <p style="font-size:0.84rem;font-weight:700;margin-bottom:12px;">
+          Tienes ${mistakesCount} ${mistakesCount === 1 ? 'pregunta pendiente' : 'preguntas pendientes'} por dominar.
+        </p>
+        <button type="button" class="btn btn-red btn-sm btn-block" data-quick-action="practice-mistakes">
+          Repasar errores ahora
+        </button>
+      </div>
+    `
+        : ''
+    }
+
+    <div class="rail-card">
+      <div class="rail-card-title"><span>⚡ Accesos Rápidos</span></div>
+      <div style="display:flex;flex-direction:column;gap:8px;">
+        <button type="button" class="btn btn-purple btn-sm btn-block" data-quick-action="written-drill">
+          ✍️ Examen Escrito (Completar)
+        </button>
+        <button type="button" class="btn btn-green btn-sm btn-block" data-quick-action="random-20">
+          🎲 Práctica Aleatoria (20)
+        </button>
+        <button type="button" class="btn btn-blue btn-sm btn-block" data-nav="exam">
+          📝 Nuevo Simulacro
+        </button>
+        <button type="button" class="btn btn-surface btn-sm btn-block" data-nav="cheatsheet">
+          📖 Guía Rápida &amp; Trampas
+        </button>
+      </div>
+    </div>
+  `;
+}
+
+function toggleTheme() {
+  const cur = Storage.getSettings().theme;
+  Storage.updateSettings({ theme: cur === 'dark' ? 'light' : 'dark' });
+  applySettingsToDom();
+  SoundEngine.playTap();
+}
+
+function toggleSound() {
+  const next = !Storage.getSettings().sound;
+  Storage.updateSettings({ sound: next });
+  applySettingsToDom();
+  if (next) SoundEngine.playTap();
+}
+
+function toggleHeartsMode() {
+  const next = !Storage.getSettings().heartsMode;
+  Storage.updateSettings({ heartsMode: next });
+  applySettingsToDom();
+  syncGlobalStats();
+  SoundEngine.playTap();
+  showToast(
+    next ? 'Modo Desafío activado: 5 vidas por lección' : 'Modo Práctica activado: vidas infinitas',
+    'success',
+    '❤️'
+  );
+}
+
+function toggleStrictWrittenMode() {
+  const next = !Storage.getSettings().strictWritten;
+  Storage.updateSettings({ strictWritten: next });
+  AppState.rapid.hideChips = null;
+  AppState.rapid.chipsRevealed.clear();
+  applySettingsToDom();
+  syncGlobalStats();
+  SoundEngine.playTap();
+  showToast(
+    next
+      ? 'Modo Escrito Estricto ON: fichas ocultas en preguntas de completar'
+      : 'Modo Escrito Estricto OFF: banco de palabras visible',
+    'success',
+    '✍️'
+  );
+  if (AppState.currentView === 'lesson' && AppState.lesson) {
+    renderLessonView();
+  } else if (AppState.currentView === 'rapid') {
+    renderRapidView();
+  } else if (AppState.currentView === 'exam') {
+    renderExamView();
+  }
+}
+
+/* ==========================================================================
+   5. NAVIGATION ROUTER
+   ========================================================================== */
+
+const VALID_VIEWS = new Set([
+  'path',
+  'lesson',
+  'results',
+  'rapid',
+  'exam',
+  'mistakes',
+  'flashcards',
+  'cheatsheet',
+  'profile',
+]);
+
+function navigateTo(viewName, { skipSound = false } = {}) {
+  if (!VALID_VIEWS.has(viewName)) viewName = 'path';
+
+  if (AppState.currentView === 'exam' && viewName !== 'exam' && AppState.exam.phase === 'active') {
+    stopExamTimer();
+  }
+
+  AppState.currentView = viewName;
+
+  document.querySelectorAll('.view').forEach((v) => {
+    v.classList.toggle('active', v.id === `view-${viewName}`);
+  });
+
+  const shell = document.getElementById('appShell');
+  if (shell) {
+    shell.classList.toggle('in-lesson', viewName === 'lesson' || viewName === 'results');
+  }
+
+  document.querySelectorAll('[data-nav]').forEach((btn) => {
+    const isNav = btn.classList.contains('nav-item') || btn.classList.contains('tab-item');
+    if (isNav) {
+      btn.classList.toggle('active', btn.dataset.nav === viewName);
+    }
+  });
+
+  if (!skipSound) SoundEngine.playTap();
+
+  switch (viewName) {
+    case 'path':
+      renderPathView();
+      break;
+    case 'lesson':
+      renderLessonView();
+      break;
+    case 'results':
+      renderResultsView();
+      break;
+    case 'rapid':
+      renderRapidView();
+      break;
+    case 'exam':
+      renderExamView();
+      break;
+    case 'mistakes':
+      renderMistakesView();
+      break;
+    case 'flashcards':
+      renderFlashcardsView();
+      break;
+    case 'cheatsheet':
+      renderCheatsheetView();
+      break;
+    case 'profile':
+      renderProfileView();
+      break;
+  }
+
+  syncGlobalStats();
+  window.scrollTo({ top: 0, behavior: 'instant' });
+}
+
+/* ==========================================================================
+   6. VIEW 1 — RUTA DE APRENDIZAJE (DUOLINGO SKILL PATH)
+   ========================================================================== */
+
+function findNextRecommendedSection() {
+  const labs = getAllLabs();
+  for (const lab of labs) {
+    const sections = Array.isArray(lab.sections) ? lab.sections : [];
+    for (const sec of sections) {
+      const qs = getQuestionsBySection(lab.id, sec.id);
+      if (qs.length === 0) continue;
+      const mastery = Storage.getSectionMastery(qs);
+      if (mastery.percent < 100) {
+        return { lab, section: sec, questions: qs, mastery };
+      }
+    }
+  }
+  const firstLab = labs[0];
+  const firstSec = firstLab?.sections?.[0];
+  return firstLab && firstSec
+    ? {
+        lab: firstLab,
+        section: firstSec,
+        questions: getQuestionsBySection(firstLab.id, firstSec.id),
+        mastery: Storage.getSectionMastery(getQuestionsBySection(firstLab.id, firstSec.id)),
+      }
+    : null;
+}
+
+function renderPathView() {
+  const container = document.getElementById('view-path');
+  if (!container) return;
+
+  const labs = getAllLabs();
+  const visibleLabs =
+    AppState.pathScope === 'all'
+      ? labs
+      : labs.filter((l) => l.id === AppState.pathScope);
+
+  const mistakesCount = Storage.getMistakeIds().length;
+  const nextRec = findNextRecommendedSection();
+  const totalQuestions = getAllQuestions('all').length;
+  const scopeFillCount = getAllQuestions(AppState.pathScope).filter((q) => q.type === 'fill').length;
+
+  const filterPillsHtml = `
+    <div class="filter-bar" role="tablist" aria-label="Filtrar por laboratorio">
+      <button type="button" class="filter-pill ${AppState.pathScope === 'all' ? 'active' : ''}" data-path-scope="all">
+        🌟 Todos los Labs · Unidad III (${totalQuestions})
+      </button>
+      ${labs
+        .map((lab) => {
+          const cnt = getAllQuestions(lab.id).length;
+          return `
+            <button type="button" class="filter-pill ${AppState.pathScope === lab.id ? 'active' : ''}" data-path-scope="${escapeHtml(lab.id)}">
+              ${escapeHtml(lab.icon || '📘')} ${escapeHtml(lab.shortTitle || lab.title)} (${cnt})
+            </button>
+          `;
+        })
+        .join('')}
+      <button type="button" class="filter-pill pill-import" data-open-pack-modal>
+        + Importar pack JSON
+      </button>
+    </div>
+  `;
+
+  const heroHtml = `
+    <div class="hero-card">
+      <div class="hero-mascot">${renderPueBot(mistakesCount > 5 ? 'thinking' : 'happy', 78)}</div>
+      <div class="hero-body">
+        <h1 class="hero-greeting">
+          ${
+            nextRec
+              ? `¡A darle con todo! Siguiente: ${escapeHtml(nextRec.section.title)}`
+              : '¡Bienvenido a EstudiaPue · IA Unidad III!'
+          }
+        </h1>
+        <p class="hero-sub">
+          ${
+            nextRec
+              ? `${escapeHtml(nextRec.lab.shortTitle)} · ${nextRec.mastery.mastered}/${nextRec.mastery.total} preguntas dominadas en esta lección.`
+              : 'Domina Prompting, LCEL, Chatbots y Agentes con práctica gamificada.'
+          }
+        </p>
+        <div class="hero-actions">
+          ${
+            nextRec
+              ? `<button type="button" class="btn btn-green" data-launch-section="${escapeHtml(nextRec.lab.id)}::${escapeHtml(nextRec.section.id)}">
+                  ▶ Continuar donde quedaste
+                 </button>`
+              : ''
+          }
+          <button type="button" class="btn btn-purple" data-quick-action="written-drill" data-written-scope="${escapeHtml(AppState.pathScope)}" title="Practica solo preguntas escritas de completar sin fichas de ayuda (${scopeFillCount} disponibles)">
+            ✍️ Examen Escrito (Completar)${scopeFillCount > 0 ? ` <span class="btn-count-pill">${scopeFillCount}</span>` : ''}
+          </button>
+          <button type="button" class="btn btn-blue" data-quick-action="random-20">
+            🎲 Práctica Aleatoria (20)
+          </button>
+          ${
+            mistakesCount > 0
+              ? `<button type="button" class="btn btn-red" data-quick-action="practice-mistakes">
+                  🩹 Repasar Errores (${mistakesCount})
+                 </button>`
+              : ''
+          }
+        </div>
+      </div>
+    </div>
+  `;
+
+  let calloutPlaced = false;
+  const unitsHtml = visibleLabs
+    .map((lab) => {
+      const unitColor = lab.color || '#58cc02';
+      const unitDark = lab.colorDark || darkenHex(unitColor, 34);
+      const prog = Storage.getLabProgress(lab);
+      const labFillCount = getAllQuestions(lab.id).filter((q) => q.type === 'fill').length;
+      const sections = Array.isArray(lab.sections) ? lab.sections : [];
+
+      const nodesHtml = sections
+        .map((sec, idx) => {
+          const qs = getQuestionsBySection(lab.id, sec.id);
+          const mastery = Storage.getSectionMastery(qs);
+          const posClass = `pos-${idx % 7}`;
+          const radius = 40;
+          const circ = 2 * Math.PI * radius;
+          const offset = circ * (1 - mastery.percent / 100);
+          const icon = sec.icon || SECTION_ICONS[idx % SECTION_ICONS.length];
+
+          let showCallout = false;
+          if (!calloutPlaced && mastery.percent < 100 && qs.length > 0) {
+            showCallout = true;
+            calloutPlaced = true;
+          }
+
+          const starsHtml = [1, 2, 3]
+            .map((s) => `<span class="${mastery.stars >= s ? 'star-on' : 'star-off'}">★</span>`)
+            .join('');
+
+          return `
+            <div class="path-node-row ${posClass}" style="--node-color:${unitColor};--node-dark:${unitDark};">
+              <div class="path-node-wrap">
+                ${showCallout ? `<span class="node-start-callout">EMPEZAR</span>` : ''}
+                <svg class="node-ring-svg" viewBox="0 0 92 92">
+                  <circle class="node-ring-track" cx="46" cy="46" r="${radius}" />
+                  <circle class="node-ring-progress" cx="46" cy="46" r="${radius}"
+                    stroke-dasharray="${circ.toFixed(1)}"
+                    stroke-dashoffset="${offset.toFixed(1)}" />
+                </svg>
+                <button
+                  type="button"
+                  class="path-node-btn"
+                  data-launch-section="${escapeHtml(lab.id)}::${escapeHtml(sec.id)}"
+                  title="${escapeHtml(sec.description || sec.title)}"
+                  aria-label="Iniciar lección ${escapeHtml(sec.title)}"
+                >
+                  ${escapeHtml(icon)}
+                </button>
+              </div>
+              <div class="node-meta">
+                <div class="node-stars" aria-label="${mastery.stars} de 3 estrellas">${starsHtml}</div>
+                <div class="node-label">${escapeHtml(sec.title)}</div>
+                <div class="node-count">${mastery.mastered}/${mastery.total} dominadas</div>
+              </div>
+            </div>
+          `;
+        })
+        .join('');
+
+      const bossPosClass = `pos-${sections.length % 7}`;
+      const bossHtml = `
+        <div class="path-node-row ${bossPosClass}" style="--node-color:#ffc800;--node-dark:#e5a800;">
+          <div class="path-node-wrap">
+            <svg class="node-ring-svg" viewBox="0 0 92 92">
+              <circle class="node-ring-track" cx="46" cy="46" r="40" />
+              <circle class="node-ring-progress" cx="46" cy="46" r="40"
+                stroke-dasharray="${(2 * Math.PI * 40).toFixed(1)}"
+                stroke-dashoffset="${(2 * Math.PI * 40 * (1 - prog.percent / 100)).toFixed(1)}" />
+            </svg>
+            <button
+              type="button"
+              class="path-node-btn node-boss"
+              data-launch-boss="${escapeHtml(lab.id)}"
+              title="Reto Final mixto del ${escapeHtml(lab.shortTitle)}"
+              aria-label="Reto Final del ${escapeHtml(lab.shortTitle)}"
+            >
+              👑
+            </button>
+          </div>
+          <div class="node-meta">
+            <div class="node-label">👑 Reto Final del Lab</div>
+            <div class="node-count">Mix de preguntas · ${escapeHtml(lab.shortTitle)}</div>
+          </div>
+        </div>
+      `;
+
+      return `
+        <article class="unit-block">
+          <div class="unit-banner" style="--unit-color:${unitColor};--unit-dark:${unitDark};">
+            <div class="unit-banner-info">
+              <span class="unit-kicker">${escapeHtml(lab.icon || '📘')} ${escapeHtml(lab.shortTitle || lab.id)}</span>
+              <h2 class="unit-title">${escapeHtml(lab.title)}</h2>
+              ${lab.subtitle ? `<p class="unit-subtitle">${escapeHtml(lab.subtitle)}</p>` : ''}
+              <div class="unit-progress-row">
+                <div class="unit-progress-track">
+                  <div class="unit-progress-fill" style="width:${prog.percent}%"></div>
+                </div>
+                <span class="unit-progress-text">${prog.mastered}/${prog.total} dominadas (${prog.percent}%)</span>
+              </div>
+            </div>
+            <div class="unit-banner-actions">
+              <button type="button" class="unit-practice-btn" data-launch-lab="${escapeHtml(lab.id)}">
+                ▶ Practicar todo el Lab
+              </button>
+              ${
+                labFillCount > 0
+                  ? `<button type="button" class="unit-practice-btn unit-written-btn" data-launch-lab-written="${escapeHtml(lab.id)}" title="Practicar las ${labFillCount} preguntas escritas de completar de este Lab sin fichas">
+                      ✍️ Escrito (${labFillCount})
+                    </button>`
+                  : ''
+              }
+            </div>
+          </div>
+          <div class="skill-path">
+            ${nodesHtml}
+            ${bossHtml}
+          </div>
+        </article>
+      `;
+    })
+    .join('');
+
+  container.innerHTML = `
+    ${filterPillsHtml}
+    ${heroHtml}
+    ${unitsHtml}
+  `;
+}
+
+/* ==========================================================================
+   7. VIEW 2 — LECCIÓN GAMIFICADA 1 A 1 (ALL 5 QUESTION TYPES)
+   ========================================================================== */
+
+function initQuestionRuntime(q) {
+  const rt = {
+    selectedOption: null,
+    fillValue: '',
+    orderBank: [],
+    orderPlaced: [],
+    matchLeft: [],
+    matchRight: [],
+    matchSelectedLeft: null,
+    matchMatchedLeft: new Set(),
+    matchMatchedRight: new Set(),
+    matchWrongPair: null,
+    matchErrors: 0,
+    revealWordBank: false,
+    hintOpen: false,
+    checked: false,
+    isCorrect: false,
+    xpDelta: 0,
+  };
+
+  if (q.type === 'order' && Array.isArray(q.items)) {
+    const indices = q.items.map((_, idx) => idx);
+    let shuffled = shuffleArray(indices);
+    if (shuffled.length > 1 && shuffled.every((v, i) => v === i)) {
+      [shuffled[0], shuffled[1]] = [shuffled[1], shuffled[0]];
+    }
+    rt.orderBank = shuffled;
+  }
+
+  if (q.type === 'match' && Array.isArray(q.pairs)) {
+    rt.matchLeft = q.pairs.map((p, idx) => ({ idx, text: p.left }));
+    let rightShuffled = shuffleArray(q.pairs.map((p, idx) => ({ idx, text: p.right })));
+    if (rightShuffled.length > 1 && rightShuffled.every((item, i) => item.idx === i)) {
+      [rightShuffled[0], rightShuffled[1]] = [rightShuffled[1], rightShuffled[0]];
+    }
+    rt.matchRight = rightShuffled;
+  }
+
+  return rt;
+}
+
+function startLesson({
+  questions,
+  mode = 'lesson',
+  scopeId = 'all',
+  scopeLabel = 'Lección',
+  replayConfig = null,
+  strictWritten = false,
+}) {
+  if (!Array.isArray(questions) || questions.length === 0) {
+    showToast('No hay preguntas disponibles para esta selección.', 'error', '⚠️');
+    return;
+  }
+
+  const settings = Storage.getSettings();
+  const queue = questions.map((q) => ({ ...q }));
+
+  AppState.lesson = {
+    mode,
+    scopeId,
+    scopeLabel,
+    strictWritten: Boolean(strictWritten),
+    replayConfig: replayConfig || { questions: queue, mode, scopeId, scopeLabel, strictWritten: Boolean(strictWritten) },
+    questions: queue,
+    index: 0,
+    correct: 0,
+    wrong: 0,
+    skipped: 0,
+    combo: 0,
+    maxCombo: 0,
+    xpEarned: 0,
+    heartsMode: settings.heartsMode,
+    hearts: 5,
+    startedAt: Date.now(),
+    unlockedAchievements: [],
+    rt: initQuestionRuntime(queue[0]),
+  };
+
+  navigateTo('lesson');
+}
+
+function computeQuestionXp(q, comboAfter) {
+  const base = 10;
+  const diffBonus = q.difficulty === 'hard' ? 10 : q.difficulty === 'medium' ? 5 : 0;
+  const comboBonus = Math.min(Math.max(0, comboAfter - 1), 5) * 2;
+  return base + diffBonus + comboBonus;
+}
+
+function renderLessonQuestionInput(q, rt) {
+  if (q.type === 'mcq' || q.type === 'code') {
+    const options = Array.isArray(q.options) ? q.options : [];
+    const correctIdx = Number(q.answer);
+    return `
+      <div class="options-grid">
+        ${options
+          .map((opt, idx) => {
+            let cls = 'option-card';
+            if (rt.checked) {
+              if (idx === correctIdx) cls += ' is-correct';
+              else if (idx === rt.selectedOption) cls += ' is-wrong';
+            } else if (rt.selectedOption === idx) {
+              cls += ' selected';
+            }
+            return `
+              <button type="button" class="${cls}" data-lesson-option="${idx}" ${rt.checked ? 'disabled' : ''}>
+                <span class="key-badge">${idx + 1}</span>
+                <span class="option-text">${formatPromptText(opt)}</span>
+              </button>
+            `;
+          })
+          .join('')}
+      </div>
+    `;
+  }
+
+  if (q.type === 'tf') {
+    const correctVal = Boolean(q.answer);
+    const items = [
+      { val: true, key: '1', label: '✅ Verdadero' },
+      { val: false, key: '2', label: '❌ Falso' },
+    ];
+    return `
+      <div class="options-grid tf-grid">
+        ${items
+          .map((it) => {
+            let cls = 'option-card tf-card';
+            if (rt.checked) {
+              if (it.val === correctVal) cls += ' is-correct';
+              else if (rt.selectedOption === it.val) cls += ' is-wrong';
+            } else if (rt.selectedOption === it.val) {
+              cls += ' selected';
+            }
+            return `
+              <button type="button" class="${cls}" data-lesson-tf="${it.val}" ${rt.checked ? 'disabled' : ''}>
+                <span class="key-badge">${it.key}</span>
+                <span>${it.label}</span>
+              </button>
+            `;
+          })
+          .join('')}
+      </div>
+    `;
+  }
+
+  if (q.type === 'fill') {
+    const inputCls = rt.checked
+      ? rt.isCorrect
+        ? 'fill-input is-correct'
+        : 'fill-input is-wrong'
+      : 'fill-input';
+    const wordBank = Array.isArray(q.wordBank) ? q.wordBank : [];
+    const strictActive = Boolean(AppState.lesson?.strictWritten || Storage.getSettings().strictWritten);
+    const showChips = wordBank.length > 0 && (!strictActive || rt.revealWordBank);
+    const placeholder =
+      strictActive && !rt.revealWordBank
+        ? 'Escribe la respuesta de memoria (como en tu examen escrito)...'
+        : 'Escribe tu respuesta aquí o toca un chip...';
+    return `
+      <div class="fill-arena">
+        ${
+          strictActive
+            ? `
+          <div class="strict-written-bar">
+            <span class="strict-written-badge">✍️ Modo Escrito Estricto (sin fichas)</span>
+            ${
+              wordBank.length > 0 && !rt.checked
+                ? `<button type="button" class="strict-reveal-btn" data-lesson-toggle-bank>
+                    ${rt.revealWordBank ? '🙈 Ocultar fichas' : '🧩 Mostrar fichas de ayuda'}
+                   </button>`
+                : ''
+            }
+          </div>
+        `
+            : ''
+        }
+        <input
+          type="text"
+          id="lessonFillInput"
+          class="${inputCls}"
+          value="${escapeHtml(rt.fillValue)}"
+          placeholder="${placeholder}"
+          autocomplete="off"
+          spellcheck="false"
+          ${rt.checked ? 'disabled' : ''}
+        />
+        ${
+          showChips
+            ? `
+          <div class="word-bank">
+            <div class="wordbank-label">Banco de palabras (toca para completar):</div>
+            <div class="wordbank-chips" style="margin-top:8px;">
+              ${wordBank
+                .map((word) => {
+                  const isSel = rt.fillValue.trim() === String(word).trim();
+                  return `
+                    <button
+                      type="button"
+                      class="word-chip ${isSel ? 'selected' : ''}"
+                      data-lesson-word="${escapeHtml(word)}"
+                      ${rt.checked ? 'disabled' : ''}
+                    >
+                      ${escapeHtml(word)}
+                    </button>
+                  `;
+                })
+                .join('')}
+            </div>
+          </div>
+        `
+            : ''
+        }
+      </div>
+    `;
+  }
+
+  if (q.type === 'order') {
+    const items = Array.isArray(q.items) ? q.items : [];
+    const placedSet = new Set(rt.orderPlaced);
+    return `
+      <div class="order-arena">
+        <div class="order-actions-row">
+          <span class="wordbank-label">Tu secuencia (${rt.orderPlaced.length}/${items.length}):</span>
+          ${
+            !rt.checked && rt.orderPlaced.length > 0
+              ? `<button type="button" class="btn btn-ghost btn-sm" data-lesson-order-reset>↺ Reiniciar orden</button>`
+              : ''
+          }
+        </div>
+        <div class="order-slots-box">
+          ${
+            rt.orderPlaced.length === 0
+              ? `<div class="order-empty-hint">Toca los pasos de abajo en el orden correcto para armar el flujo.</div>`
+              : rt.orderPlaced
+                  .map((origIdx, pos) => {
+                    let cls = 'order-tile is-placed';
+                    if (rt.checked) {
+                      cls += origIdx === pos ? ' is-correct' : ' is-wrong';
+                    }
+                    return `
+                      <button type="button" class="${cls}" data-lesson-order-remove="${pos}" ${rt.checked ? 'disabled' : ''}>
+                        <span class="order-num">${pos + 1}</span>
+                        <span>${formatPromptText(items[origIdx])}</span>
+                      </button>
+                    `;
+                  })
+                  .join('')
+          }
+        </div>
+
+        <div class="wordbank-label">Pasos disponibles:</div>
+        <div class="order-bank">
+          ${rt.orderBank
+            .map((origIdx) => {
+              const used = placedSet.has(origIdx);
+              return `
+                <button
+                  type="button"
+                  class="order-tile ${used ? 'is-used' : ''}"
+                  data-lesson-order-add="${origIdx}"
+                  ${used || rt.checked ? 'disabled' : ''}
+                >
+                  <span>${formatPromptText(items[origIdx])}</span>
+                </button>
+              `;
+            })
+            .join('')}
+        </div>
+      </div>
+    `;
+  }
+
+  if (q.type === 'match') {
+    const totalPairs = rt.matchLeft.length;
+    const matchedCount = rt.matchMatchedLeft.size;
+    return `
+      <div class="match-arena">
+        <div class="match-status-row">
+          <span>Emparejados: <strong>${matchedCount} / ${totalPairs}</strong></span>
+          <span>${
+            rt.matchErrors === 0
+              ? '✨ Sin fallos aún'
+              : `⚠️ Fallos en emparejamiento: ${rt.matchErrors}`
+          }</span>
+        </div>
+        <div class="match-columns">
+          <div class="match-col">
+            <div class="match-col-title">Concepto / API</div>
+            ${rt.matchLeft
+              .map((item) => {
+                const isMatched = rt.matchMatchedLeft.has(item.idx);
+                const isSelected = rt.matchSelectedLeft === item.idx;
+                const isWrong = rt.matchWrongPair && rt.matchWrongPair.left === item.idx;
+                const cls = `match-card ${isMatched ? 'matched' : ''} ${isSelected ? 'selected' : ''} ${isWrong ? 'wrong-pulse' : ''}`;
+                return `
+                  <button type="button" class="${cls}" data-lesson-match-left="${item.idx}" ${isMatched || rt.checked ? 'disabled' : ''}>
+                    ${formatPromptText(item.text)}
+                  </button>
+                `;
+              })
+              .join('')}
+          </div>
+          <div class="match-col">
+            <div class="match-col-title">Descripción / Función</div>
+            ${rt.matchRight
+              .map((item) => {
+                const isMatched = rt.matchMatchedRight.has(item.idx);
+                const isWrong = rt.matchWrongPair && rt.matchWrongPair.right === item.idx;
+                const cls = `match-card ${isMatched ? 'matched' : ''} ${isWrong ? 'wrong-pulse' : ''}`;
+                return `
+                  <button type="button" class="${cls}" data-lesson-match-right="${item.idx}" ${isMatched || rt.checked ? 'disabled' : ''}>
+                    ${formatPromptText(item.text)}
+                  </button>
+                `;
+              })
+              .join('')}
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  return '';
+}
+
+function canCheckCurrentLessonQuestion() {
+  const L = AppState.lesson;
+  if (!L || L.rt.checked) return false;
+  const q = L.questions[L.index];
+  const rt = L.rt;
+
+  if (q.type === 'mcq' || q.type === 'code') return rt.selectedOption !== null;
+  if (q.type === 'tf') return rt.selectedOption !== null;
+  if (q.type === 'fill') return rt.fillValue.trim().length > 0;
+  if (q.type === 'order') return rt.orderPlaced.length === (q.items?.length || 0);
+  if (q.type === 'match') return rt.matchMatchedLeft.size === (q.pairs?.length || 0);
+  return false;
+}
+
+function renderLessonView() {
+  const container = document.getElementById('view-lesson');
+  const L = AppState.lesson;
+  if (!container || !L) return;
+
+  const q = L.questions[L.index];
+  const rt = L.rt;
+  const total = L.questions.length;
+  const pct = Math.round(((L.index + (rt.checked ? 1 : 0)) / total) * 100);
+  const heartsDisplay = L.heartsMode
+    ? '❤️'.repeat(Math.max(0, L.hearts)) + '🤍'.repeat(Math.max(0, 5 - L.hearts))
+    : '❤️ ∞';
+  const strictSession = Boolean(L.strictWritten || Storage.getSettings().strictWritten);
+
+  const canCheck = canCheckCurrentLessonQuestion();
+
+  const drawerHtml = rt.checked
+    ? `
+      <div class="feedback-drawer ${rt.isCorrect ? 'is-correct' : 'is-wrong'}" role="status">
+        <div class="feedback-inner">
+          <div class="feedback-content">
+            <div>${renderPueBot(rt.isCorrect ? 'excited' : 'oops', 58)}</div>
+            <div>
+              <div class="feedback-heading">
+                <span>${rt.isCorrect ? '¡Excelente!' : '¡Casi! Revisa la solución'}</span>
+                ${rt.isCorrect ? `<span class="feedback-xp-tag">+${rt.xpDelta} XP</span>` : ''}
+                ${rt.isCorrect && L.combo >= 3 ? `<span class="hud-pill hud-combo">🔥 Combo x${L.combo}</span>` : ''}
+              </div>
+              ${
+                !rt.isCorrect
+                  ? `<div class="feedback-correct-answer">✅ Respuesta correcta: ${formatPromptText(getCorrectAnswerSummary(q))}</div>`
+                  : ''
+              }
+              ${
+                q.explanation
+                  ? `<div class="feedback-explanation">${formatPromptText(q.explanation)}</div>`
+                  : ''
+              }
+              <div class="feedback-source">📚 ${escapeHtml(q.labShortTitle || '')} · ${escapeHtml(q.sectionTitle || '')}</div>
+            </div>
+          </div>
+          <div class="feedback-cta">
+            <button type="button" class="btn ${rt.isCorrect ? 'btn-green' : 'btn-red'} btn-lg" data-lesson-next>
+              ${L.index + 1 >= total ? 'Ver Resultados 🎉' : 'Continuar (Enter) →'}
+            </button>
+          </div>
+        </div>
+      </div>
+    `
+    : `
+      <div class="lesson-footer">
+        <div class="lesson-footer-inner">
+          <div class="lesson-footer-left">
+            ${
+              q.hint
+                ? `<button type="button" class="btn btn-surface btn-sm" data-lesson-hint>
+                    💡 ${rt.hintOpen ? 'Ocultar pista' : 'Ver pista (H)'}
+                   </button>`
+                : ''
+            }
+            <button type="button" class="btn btn-ghost btn-sm" data-lesson-skip>
+              Saltar (S)
+            </button>
+          </div>
+          ${
+            q.type !== 'match'
+              ? `<button type="button" class="btn btn-green btn-lg" data-lesson-check ${canCheck ? '' : 'disabled'}>
+                  Comprobar (Enter)
+                 </button>`
+              : `<span style="font-size:0.84rem;font-weight:800;color:var(--text-muted)">Empareja todas las parejas para continuar</span>`
+          }
+        </div>
+      </div>
+    `;
+
+  container.innerHTML = `
+    <div class="lesson-shell">
+      <header class="lesson-topbar">
+        <div class="lesson-topbar-inner">
+          <button type="button" class="lesson-close-btn" data-lesson-exit title="Salir (Esc)" aria-label="Salir de la lección">✕</button>
+          <div class="lesson-progress-track" aria-label="Progreso ${L.index + 1} de ${total}">
+            <div class="lesson-progress-fill" style="width:${pct}%"></div>
+          </div>
+          <div class="lesson-hud">
+            ${
+              strictSession
+                ? `<span class="hud-pill hud-strict" title="Modo Escrito Estricto activo">✍️ Escrito</span>`
+                : ''
+            }
+            ${
+              L.combo >= 2
+                ? `<span class="hud-pill hud-combo">${L.combo >= 5 ? '⚡' : '🔥'} x${L.combo}</span>`
+                : ''
+            }
+            <span class="hud-pill hud-xp">⚡ ${L.xpEarned} XP</span>
+            <span class="hud-pill hud-hearts" title="Vidas">${heartsDisplay}</span>
+          </div>
+        </div>
+      </header>
+
+      <div class="lesson-body">
+        <div class="question-meta-row">
+          <span class="meta-chip">${L.index + 1} / ${total}</span>
+          <span class="meta-chip">${escapeHtml(getQuestionTypeLabel(q.type))}</span>
+          <span class="meta-chip diff-${escapeHtml(q.difficulty || 'medium')}">${escapeHtml(getDifficultyLabel(q.difficulty))}</span>
+          <span class="meta-chip">${escapeHtml(q.labShortTitle || '')}</span>
+        </div>
+
+        <div class="question-prompt-row">
+          <h2 class="question-prompt-text">${formatPromptText(getQuestionText(q))}</h2>
+        </div>
+
+        ${q.code ? renderCodeBlock(q.code) : ''}
+
+        ${
+          rt.hintOpen && q.hint
+            ? `<div class="hint-banner"><span>💡</span><div><strong>Pista:</strong> ${formatPromptText(q.hint)}</div></div>`
+            : ''
+        }
+
+        ${renderLessonQuestionInput(q, rt)}
+      </div>
+
+      ${drawerHtml}
+    </div>
+  `;
+
+  if (q.type === 'fill' && !rt.checked) {
+    const inputEl = document.getElementById('lessonFillInput');
+    if (inputEl) {
+      inputEl.addEventListener('input', (e) => {
+        L.rt.fillValue = e.target.value;
+        const checkBtn = container.querySelector('[data-lesson-check]');
+        if (checkBtn) checkBtn.disabled = !canCheckCurrentLessonQuestion();
+      });
+      if (strictSession) {
+        requestAnimationFrame(() => {
+          inputEl.focus({ preventScroll: true });
+          const len = inputEl.value.length;
+          try {
+            inputEl.setSelectionRange(len, len);
+          } catch {}
+        });
+      }
+    }
+  }
+}
+
+function evaluateAndRecordLessonAnswer(forcedResult = null) {
+  const L = AppState.lesson;
+  if (!L || L.rt.checked) return;
+
+  const q = L.questions[L.index];
+  const rt = L.rt;
+  let isCorrect = false;
+
+  if (forcedResult !== null) {
+    isCorrect = Boolean(forcedResult);
+  } else if (q.type === 'mcq' || q.type === 'code') {
+    isCorrect = Number(rt.selectedOption) === Number(q.answer);
+  } else if (q.type === 'tf') {
+    isCorrect = Boolean(rt.selectedOption) === Boolean(q.answer);
+  } else if (q.type === 'fill') {
+    isCorrect = checkFillAnswer(rt.fillValue, getFillAccepted(q));
+  } else if (q.type === 'order') {
+    isCorrect =
+      rt.orderPlaced.length === (q.items?.length || 0) &&
+      rt.orderPlaced.every((origIdx, pos) => origIdx === pos);
+  } else if (q.type === 'match') {
+    isCorrect = rt.matchErrors === 0;
+  }
+
+  rt.checked = true;
+  rt.isCorrect = isCorrect;
+
+  if (isCorrect) {
+    L.correct++;
+    L.combo++;
+    L.maxCombo = Math.max(L.maxCombo, L.combo);
+    const xp = computeQuestionXp(q, L.combo);
+    rt.xpDelta = xp;
+    L.xpEarned += xp;
+    SoundEngine.playCorrect(L.combo);
+    const newly = Storage.recordAnswer(q.id, true, xp, { labId: q.labId });
+    if (newly.length) {
+      L.unlockedAchievements.push(...newly);
+      announceAchievements(newly);
+    }
+  } else {
+    L.wrong++;
+    L.combo = 0;
+    rt.xpDelta = 0;
+    SoundEngine.playWrong();
+    Storage.recordAnswer(q.id, false, 0, { labId: q.labId });
+
+    if (L.heartsMode) {
+      L.hearts = Math.max(0, L.hearts - 1);
+    }
+  }
+
+  renderLessonView();
+
+  if (L.heartsMode && L.hearts === 0) {
+    openOutOfHeartsModal();
+  }
+}
+
+function openOutOfHeartsModal() {
+  openModal({
+    title: '💔 ¡Te quedaste sin vidas!',
+    bodyHtml: `
+      <div style="display:flex;align-items:center;gap:14px;">
+        ${renderPueBot('oops', 66)}
+        <p>En el Modo Desafío tienes 5 vidas por lección. Puedes cambiar a <strong>Práctica ∞</strong> para continuar justo donde estabas o volver a la Ruta.</p>
+      </div>
+    `,
+    actions: [
+      {
+        label: 'Volver a la Ruta',
+        cls: 'btn-surface',
+        onClick: () => {
+          AppState.lesson = null;
+          navigateTo('path');
+        },
+      },
+      {
+        label: '❤️ Cambiar a Práctica ∞ y seguir',
+        cls: 'btn-green',
+        onClick: () => {
+          if (AppState.lesson) {
+            AppState.lesson.heartsMode = false;
+            Storage.updateSettings({ heartsMode: false });
+            applySettingsToDom();
+            renderLessonView();
+          }
+        },
+      },
+    ],
+  });
+}
+
+function advanceLesson() {
+  const L = AppState.lesson;
+  if (!L) return;
+
+  if (L.index + 1 >= L.questions.length) {
+    finishLesson();
+    return;
+  }
+
+  L.index++;
+  L.rt = initQuestionRuntime(L.questions[L.index]);
+  SoundEngine.playTap();
+  renderLessonView();
+}
+
+function skipLessonQuestion() {
+  const L = AppState.lesson;
+  if (!L || L.rt.checked) return;
+
+  L.skipped++;
+  L.combo = 0;
+  advanceLesson();
+}
+
+function finishLesson() {
+  const L = AppState.lesson;
+  if (!L) return;
+
+  const answered = L.correct + L.wrong;
+  const total = L.questions.length;
+  const accuracy = total > 0 ? Math.round((L.correct / total) * 100) : 0;
+  const durationSec = Math.round((Date.now() - L.startedAt) / 1000);
+  const bonusXp = answered > 0 ? 25 : 0;
+  const totalXp = L.xpEarned + bonusXp;
+
+  const newly = Storage.recordSession({
+    mode: L.mode,
+    scopeId: L.scopeId,
+    scopeLabel: L.scopeLabel,
+    score: accuracy,
+    correct: L.correct,
+    total,
+    xpEarned: totalXp,
+    bonusXp,
+    durationSec,
+    maxCombo: L.maxCombo,
+  });
+
+  const allUnlocked = [...L.unlockedAchievements, ...newly].filter(
+    (ach, idx, arr) => arr.findIndex((x) => x.id === ach.id) === idx
+  );
+
+  SoundEngine.playFanfare();
+  if (newly.length) announceAchievements(newly);
+
+  AppState.results = {
+    scopeLabel: L.scopeLabel,
+    accuracy,
+    correct: L.correct,
+    total,
+    skipped: L.skipped,
+    xpEarned: totalXp,
+    bonusXp,
+    maxCombo: L.maxCombo,
+    durationSec,
+    unlocked: allUnlocked,
+    replayConfig: L.replayConfig,
+  };
+
+  AppState.lesson = null;
+  navigateTo('results', { skipSound: true });
+}
+
+function handleLessonMatchClick(side, idx) {
+  const L = AppState.lesson;
+  if (!L || L.rt.checked) return;
+  const rt = L.rt;
+
+  if (side === 'left') {
+    if (rt.matchMatchedLeft.has(idx)) return;
+    rt.matchSelectedLeft = rt.matchSelectedLeft === idx ? null : idx;
+    SoundEngine.playTap();
+    renderLessonView();
+    return;
+  }
+
+  if (side === 'right') {
+    if (rt.matchMatchedRight.has(idx)) return;
+    if (rt.matchSelectedLeft === null) {
+      showToast('Primero selecciona un concepto de la columna izquierda.', 'success', '👈');
+      return;
+    }
+
+    const leftIdx = rt.matchSelectedLeft;
+    if (leftIdx === idx) {
+      rt.matchMatchedLeft.add(leftIdx);
+      rt.matchMatchedRight.add(idx);
+      rt.matchSelectedLeft = null;
+      SoundEngine.playCorrect(rt.matchMatchedLeft.size);
+
+      if (rt.matchMatchedLeft.size === rt.matchLeft.length) {
+        evaluateAndRecordLessonAnswer(rt.matchErrors === 0);
+      } else {
+        renderLessonView();
+      }
+    } else {
+      rt.matchErrors++;
+      rt.matchWrongPair = { left: leftIdx, right: idx };
+      rt.matchSelectedLeft = null;
+      SoundEngine.playWrong();
+      renderLessonView();
+      setTimeout(() => {
+        if (AppState.lesson && AppState.lesson.rt === rt) {
+          rt.matchWrongPair = null;
+          renderLessonView();
+        }
+      }, 480);
+    }
+  }
+}
+
+/* ==========================================================================
+   8. VIEW 3 — CELEBRATORY RESULTS SCREEN
+   ========================================================================== */
+
+function renderResultsView() {
+  const container = document.getElementById('view-results');
+  const R = AppState.results;
+  if (!container || !R) {
+    navigateTo('path', { skipSound: true });
+    return;
+  }
+
+  const mistakesCount = Storage.getMistakeIds().length;
+
+  const confettiHtml = Array.from({ length: 28 }, (_, i) => {
+    const left = (i * 3.7) % 100;
+    const delay = ((i % 7) * 0.35).toFixed(2);
+    const dur = (2.6 + (i % 5) * 0.45).toFixed(2);
+    const color = CONFETTI_COLORS[i % CONFETTI_COLORS.length];
+    return `<span class="confetti-piece" style="left:${left}%;background:${color};--delay:${delay}s;--dur:${dur}s;"></span>`;
+  }).join('');
+
+  const headline =
+    R.accuracy === 100
+      ? '¡Lección Perfecta! 💎'
+      : R.accuracy >= 70
+        ? '¡Lección Completada! 🎉'
+        : '¡Buen intento! Sigue practicando 💪';
+
+  container.innerHTML = `
+    <div class="results-shell">
+      <div class="confetti-layer" aria-hidden="true">${confettiHtml}</div>
+      <div class="results-card">
+        <div class="results-mascot">${renderPueBot(R.accuracy >= 70 ? 'excited' : 'happy', 96)}</div>
+        <h1 class="results-title">${headline}</h1>
+        <p class="results-subtitle">
+          ${escapeHtml(R.scopeLabel)} · ${R.correct}/${R.total} correctas en ${formatDuration(R.durationSec)}
+        </p>
+
+        <div class="results-stats-grid">
+          <div class="result-stat-box box-xp">
+            <div class="result-stat-val">+${R.xpEarned}</div>
+            <div class="result-stat-lbl">XP Ganados</div>
+          </div>
+          <div class="result-stat-box box-acc">
+            <div class="result-stat-val">${R.accuracy}%</div>
+            <div class="result-stat-lbl">Precisión</div>
+          </div>
+          <div class="result-stat-box box-combo">
+            <div class="result-stat-val">🔥 x${R.maxCombo}</div>
+            <div class="result-stat-lbl">Mejor Combo</div>
+          </div>
+        </div>
+
+        ${
+          R.unlocked.length > 0
+            ? `
+          <div class="results-unlocked">
+            <div class="results-unlocked-title">🏆 Nuevos logros desbloqueados</div>
+            ${R.unlocked
+              .map(
+                (a) => `
+              <div class="unlocked-row">
+                <span>${escapeHtml(a.icon)}</span>
+                <span>${escapeHtml(a.title)} — <small style="font-weight:700;color:var(--text-muted)">${escapeHtml(a.desc)}</small></span>
+              </div>
+            `
+              )
+              .join('')}
+          </div>
+        `
+            : ''
+        }
+
+        <div class="results-actions">
+          <button type="button" class="btn btn-green btn-lg btn-block" data-nav="path">
+            🗺️ Volver a la Ruta
+          </button>
+          ${
+            mistakesCount > 0
+              ? `<button type="button" class="btn btn-red btn-block" data-quick-action="practice-mistakes">
+                  🩹 Repasar Errores (${mistakesCount})
+                 </button>`
+              : ''
+          }
+          <button type="button" class="btn btn-surface btn-block" data-results-replay>
+            🔄 Practicar de nuevo
+          </button>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+/* ==========================================================================
+   9. VIEW 4 — MODO RÁPIDO (TODAS A LA VEZ)
+   ========================================================================== */
+
+function getFilteredRapidQuestions() {
+  const R = AppState.rapid;
+  let list = getAllQuestions(R.lab);
+  if (R.difficulty !== 'all') {
+    list = list.filter((q) => (q.difficulty || 'medium') === R.difficulty);
+  }
+  if (R.type !== 'all') {
+    list = list.filter((q) => q.type === R.type);
+  }
+  if (R.search.trim()) {
+    const term = R.search.trim().toLowerCase();
+    list = list.filter((q) => {
+      const hay = `${getQuestionText(q)} ${q.code || ''} ${q.explanation || ''} ${(q.tags || []).join(' ')} ${q.sectionTitle || ''}`.toLowerCase();
+      return hay.includes(term);
+    });
+  }
+  return list;
+}
+
+function ensureRapidOrderState(q) {
+  if (!AppState.rapid.orderState[q.id]) {
+    const idxs = (q.items || []).map((_, i) => i);
+    let shuffled = shuffleArray(idxs);
+    if (shuffled.length > 1 && shuffled.every((v, i) => v === i)) {
+      [shuffled[0], shuffled[1]] = [shuffled[1], shuffled[0]];
+    }
+    AppState.rapid.orderState[q.id] = { bank: shuffled, placed: [] };
+  }
+  return AppState.rapid.orderState[q.id];
+}
+
+function ensureRapidMatchState(q) {
+  if (!AppState.rapid.matchState[q.id]) {
+    const left = (q.pairs || []).map((p, idx) => ({ idx, text: p.left }));
+    let right = shuffleArray((q.pairs || []).map((p, idx) => ({ idx, text: p.right })));
+    if (right.length > 1 && right.every((it, i) => it.idx === i)) {
+      [right[0], right[1]] = [right[1], right[0]];
+    }
+    AppState.rapid.matchState[q.id] = {
+      left,
+      right,
+      selectedLeft: null,
+      matched: new Set(),
+      wrongPair: null,
+      errors: 0,
+    };
+  }
+  return AppState.rapid.matchState[q.id];
+}
+
+function isRapidHideChips() {
+  return AppState.rapid.hideChips !== null
+    ? AppState.rapid.hideChips
+    : Storage.getSettings().strictWritten;
+}
+
+function renderRapidQuestionBody(q, ans) {
+  const locked = Boolean(ans);
+
+  if (q.type === 'mcq' || q.type === 'code') {
+    const correctIdx = Number(q.answer);
+    return `
+      <div class="options-grid">
+        ${(q.options || [])
+          .map((opt, idx) => {
+            let cls = 'option-card';
+            if (locked) {
+              if (idx === correctIdx) cls += ' is-correct';
+              else if (ans.selected === idx) cls += ' is-wrong';
+            }
+            return `
+              <button type="button" class="${cls}" data-rapid-mcq="${escapeHtml(q.id)}::${idx}" ${locked ? 'disabled' : ''}>
+                <span class="key-badge">${idx + 1}</span>
+                <span class="option-text">${formatPromptText(opt)}</span>
+              </button>
+            `;
+          })
+          .join('')}
+      </div>
+    `;
+  }
+
+  if (q.type === 'tf') {
+    const correctVal = Boolean(q.answer);
+    return `
+      <div class="options-grid tf-grid">
+        ${[
+          { val: true, label: '✅ Verdadero' },
+          { val: false, label: '❌ Falso' },
+        ]
+          .map((it) => {
+            let cls = 'option-card tf-card';
+            if (locked) {
+              if (it.val === correctVal) cls += ' is-correct';
+              else if (ans.selected === it.val) cls += ' is-wrong';
+            }
+            return `
+              <button type="button" class="${cls}" data-rapid-tf="${escapeHtml(q.id)}::${it.val}" ${locked ? 'disabled' : ''}>
+                <span>${it.label}</span>
+              </button>
+            `;
+          })
+          .join('')}
+      </div>
+    `;
+  }
+
+  if (q.type === 'fill') {
+    const val = locked ? (ans?.value || '') : (AppState.rapid.fillDrafts[q.id] || '');
+    const cls = locked
+      ? ans.status === 'correct'
+        ? 'fill-input is-correct'
+        : 'fill-input is-wrong'
+      : 'fill-input';
+    const wordBank = Array.isArray(q.wordBank) ? q.wordBank : [];
+    const hideChips = isRapidHideChips();
+    const revealed = AppState.rapid.chipsRevealed.has(q.id);
+    const showChips = wordBank.length > 0 && !locked && (!hideChips || revealed);
+    return `
+      <div class="fill-arena">
+        ${
+          hideChips && !locked
+            ? `
+          <div class="strict-written-bar">
+            <span class="strict-written-badge">✍️ Modo Escrito (sin fichas)</span>
+            ${
+              wordBank.length > 0
+                ? `<button type="button" class="strict-reveal-btn" data-rapid-reveal-bank="${escapeHtml(q.id)}">
+                    ${revealed ? '🙈 Ocultar fichas' : '🧩 Mostrar fichas de ayuda'}
+                   </button>`
+                : ''
+            }
+          </div>
+        `
+            : ''
+        }
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <input
+            type="text"
+            class="${cls}"
+            style="flex:1;min-width:200px;"
+            data-rapid-fill-input="${escapeHtml(q.id)}"
+            value="${escapeHtml(val)}"
+            placeholder="${hideChips && !revealed ? 'Escribe de memoria y pulsa Enter...' : 'Escribe tu respuesta...'}"
+            autocomplete="off"
+            spellcheck="false"
+            ${locked ? 'disabled' : ''}
+          />
+          ${
+            !locked
+              ? `<button type="button" class="btn btn-green" data-rapid-fill-check="${escapeHtml(q.id)}">Comprobar</button>`
+              : ''
+          }
+        </div>
+        ${
+          showChips
+            ? `<div class="word-bank wordbank-chips">
+                ${wordBank
+                  .map(
+                    (w) =>
+                      `<button type="button" class="word-chip" data-rapid-fill-word="${escapeHtml(q.id)}::${escapeHtml(w)}">${escapeHtml(w)}</button>`
+                  )
+                  .join('')}
+              </div>`
+            : ''
+        }
+      </div>
+    `;
+  }
+
+  if (q.type === 'order') {
+    const st = ensureRapidOrderState(q);
+    const items = q.items || [];
+    const placedSet = new Set(st.placed);
+    return `
+      <div class="order-arena">
+        <div class="order-slots-box">
+          ${
+            st.placed.length === 0
+              ? `<div class="order-empty-hint">Toca los pasos en orden...</div>`
+              : st.placed
+                  .map((origIdx, pos) => {
+                    let cls = 'order-tile is-placed';
+                    if (locked) cls += origIdx === pos ? ' is-correct' : ' is-wrong';
+                    return `
+                      <button type="button" class="${cls}" data-rapid-order-rm="${escapeHtml(q.id)}::${pos}" ${locked ? 'disabled' : ''}>
+                        <span class="order-num">${pos + 1}</span>
+                        <span>${formatPromptText(items[origIdx])}</span>
+                      </button>
+                    `;
+                  })
+                  .join('')
+          }
+        </div>
+        ${
+          !locked
+            ? `
+          <div class="order-bank">
+            ${st.bank
+              .map((origIdx) => {
+                const used = placedSet.has(origIdx);
+                return `
+                  <button type="button" class="order-tile ${used ? 'is-used' : ''}" data-rapid-order-add="${escapeHtml(q.id)}::${origIdx}" ${used ? 'disabled' : ''}>
+                    <span>${formatPromptText(items[origIdx])}</span>
+                  </button>
+                `;
+              })
+              .join('')}
+          </div>
+          <div class="order-actions-row">
+            <button type="button" class="btn btn-ghost btn-sm" data-rapid-order-reset="${escapeHtml(q.id)}">↺ Reiniciar</button>
+            <button type="button" class="btn btn-green btn-sm" data-rapid-order-check="${escapeHtml(q.id)}" ${st.placed.length === items.length ? '' : 'disabled'}>
+              Comprobar orden
+            </button>
+          </div>
+        `
+            : ''
+        }
+      </div>
+    `;
+  }
+
+  if (q.type === 'match') {
+    const st = ensureRapidMatchState(q);
+    return `
+      <div class="match-arena">
+        <div class="match-status-row">
+          <span>Emparejados: <strong>${st.matched.size}/${st.left.length}</strong></span>
+          <span>${st.errors === 0 ? '✨ Sin fallos' : `⚠️ Fallos: ${st.errors}`}</span>
+        </div>
+        <div class="match-columns">
+          <div class="match-col">
+            ${st.left
+              .map((it) => {
+                const isM = st.matched.has(it.idx);
+                const isSel = st.selectedLeft === it.idx;
+                const isW = st.wrongPair && st.wrongPair.left === it.idx;
+                return `
+                  <button type="button" class="match-card ${isM ? 'matched' : ''} ${isSel ? 'selected' : ''} ${isW ? 'wrong-pulse' : ''}"
+                    data-rapid-match-l="${escapeHtml(q.id)}::${it.idx}" ${isM || locked ? 'disabled' : ''}>
+                    ${formatPromptText(it.text)}
+                  </button>
+                `;
+              })
+              .join('')}
+          </div>
+          <div class="match-col">
+            ${st.right
+              .map((it) => {
+                const isM = st.matched.has(it.idx);
+                const isW = st.wrongPair && st.wrongPair.right === it.idx;
+                return `
+                  <button type="button" class="match-card ${isM ? 'matched' : ''} ${isW ? 'wrong-pulse' : ''}"
+                    data-rapid-match-r="${escapeHtml(q.id)}::${it.idx}" ${isM || locked ? 'disabled' : ''}>
+                    ${formatPromptText(it.text)}
+                  </button>
+                `;
+              })
+              .join('')}
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  return '';
+}
+
+function renderRapidView() {
+  const container = document.getElementById('view-rapid');
+  if (!container) return;
+
+  const R = AppState.rapid;
+  const labs = getAllLabs();
+  const questions = getFilteredRapidQuestions();
+
+  let okCount = 0;
+  let badCount = 0;
+  let leftCount = 0;
+  for (const q of questions) {
+    const a = R.answers[q.id];
+    if (!a) leftCount++;
+    else if (a.status === 'correct') okCount++;
+    else if (a.status === 'wrong') badCount++;
+  }
+
+  const cardsHtml =
+    questions.length === 0
+      ? `
+      <div class="empty-state">
+        ${renderPueBot('thinking', 72)}
+        <div class="empty-title">No hay preguntas con esos filtros</div>
+        <div class="empty-sub">Prueba limpiando la búsqueda o seleccionando otro laboratorio o dificultad.</div>
+      </div>
+    `
+      : questions
+          .map((q, idx) => {
+            const ans = R.answers[q.id];
+            const cardState = ans ? `state-${ans.status}` : '';
+            const hintOpen = R.hintsOpen.has(q.id);
+            return `
+              <article class="rapid-q-card ${cardState}" data-rapid-card="${escapeHtml(q.id)}">
+                <div class="question-meta-row">
+                  <span class="meta-chip">#${idx + 1}</span>
+                  <span class="meta-chip">${escapeHtml(q.labShortTitle || '')}</span>
+                  <span class="meta-chip">${escapeHtml(getQuestionTypeLabel(q.type))}</span>
+                  <span class="meta-chip diff-${escapeHtml(q.difficulty || 'medium')}">${escapeHtml(getDifficultyLabel(q.difficulty))}</span>
+                </div>
+
+                <h3 class="question-prompt-text" style="font-size:1.06rem;margin-bottom:10px;">
+                  ${formatPromptText(getQuestionText(q))}
+                </h3>
+
+                ${q.code ? renderCodeBlock(q.code) : ''}
+
+                ${
+                  hintOpen && q.hint
+                    ? `<div class="hint-banner"><span>💡</span><div><strong>Pista:</strong> ${formatPromptText(q.hint)}</div></div>`
+                    : ''
+                }
+
+                ${renderRapidQuestionBody(q, ans)}
+
+                ${
+                  ans
+                    ? `
+                  <div class="inline-feedback ${ans.status === 'correct' ? 'is-correct' : 'is-wrong'}">
+                    <div class="inline-feedback-title">
+                      ${
+                        ans.status === 'correct'
+                          ? '✅ ¡Correcto! +10 XP'
+                          : ans.status === 'skipped'
+                            ? '⏭️ Saltada'
+                            : '❌ Incorrecto'
+                      }
+                    </div>
+                    ${
+                      ans.status !== 'correct'
+                        ? `<div style="margin-bottom:4px;"><strong>Respuesta correcta:</strong> ${formatPromptText(getCorrectAnswerSummary(q))}</div>`
+                        : ''
+                    }
+                    ${q.explanation ? `<div>${formatPromptText(q.explanation)}</div>` : ''}
+                  </div>
+                `
+                    : `
+                  <div class="rapid-q-footer">
+                    <div>
+                      ${
+                        q.hint
+                          ? `<button type="button" class="btn btn-surface btn-sm" data-rapid-hint="${escapeHtml(q.id)}">
+                              💡 ${hintOpen ? 'Ocultar pista' : 'Ver pista'}
+                             </button>`
+                          : ''
+                      }
+                    </div>
+                    <button type="button" class="btn btn-ghost btn-sm" data-rapid-skip="${escapeHtml(q.id)}">
+                      Saltar ⏭️
+                    </button>
+                  </div>
+                `
+                }
+              </article>
+            `;
+          })
+          .join('');
+
+  container.innerHTML = `
+    <div class="view-header">
+      <h1 class="view-title">⚡ Modo Rápido — Todas a la vez</h1>
+      <p class="view-subtitle">Filtra por Lab, dificultad o tipo y responde con corrección instantánea.</p>
+    </div>
+
+    <div class="rapid-sticky-bar">
+      <div class="rapid-controls-row">
+        <select class="control-select" id="rapidLabSel" aria-label="Filtrar por Laboratorio">
+          <option value="all" ${R.lab === 'all' ? 'selected' : ''}>Todos los Labs</option>
+          ${labs
+            .map(
+              (l) =>
+                `<option value="${escapeHtml(l.id)}" ${R.lab === l.id ? 'selected' : ''}>${escapeHtml(l.shortTitle || l.title)}</option>`
+            )
+            .join('')}
+        </select>
+        <select class="control-select" id="rapidDiffSel" aria-label="Filtrar por Dificultad">
+          <option value="all" ${R.difficulty === 'all' ? 'selected' : ''}>Todas las dificultades</option>
+          <option value="easy" ${R.difficulty === 'easy' ? 'selected' : ''}>Fácil</option>
+          <option value="medium" ${R.difficulty === 'medium' ? 'selected' : ''}>Media</option>
+          <option value="hard" ${R.difficulty === 'hard' ? 'selected' : ''}>Difícil</option>
+        </select>
+        <select class="control-select" id="rapidTypeSel" aria-label="Filtrar por Tipo">
+          <option value="all" ${R.type === 'all' ? 'selected' : ''}>Todos los tipos</option>
+          <option value="mcq" ${R.type === 'mcq' ? 'selected' : ''}>Opción múltiple</option>
+          <option value="code" ${R.type === 'code' ? 'selected' : ''}>Análisis de código</option>
+          <option value="tf" ${R.type === 'tf' ? 'selected' : ''}>Verdadero / Falso</option>
+          <option value="fill" ${R.type === 'fill' ? 'selected' : ''}>✍️ Completar código</option>
+          <option value="order" ${R.type === 'order' ? 'selected' : ''}>Ordenar</option>
+          <option value="match" ${R.type === 'match' ? 'selected' : ''}>Emparejar</option>
+        </select>
+        <input
+          type="search"
+          class="control-input"
+          id="rapidSearchInp"
+          value="${escapeHtml(R.search)}"
+          placeholder="Buscar tema, API o palabra..."
+          aria-label="Buscar preguntas"
+        />
+      </div>
+
+      <div class="rapid-scorebar">
+        <div class="rapid-counters">
+          <span class="cnt-ok">✓ Correctas: ${okCount}</span>
+          <span class="cnt-bad">✗ Incorrectas: ${badCount}</span>
+          <span class="cnt-left">• Restantes: ${leftCount}</span>
+          <label class="rapid-strict-toggle ${isRapidHideChips() ? 'is-on' : ''}" title="Oculta el banco de palabras en preguntas de completar">
+            <input type="checkbox" id="rapidStrictChk" ${isRapidHideChips() ? 'checked' : ''} />
+            <span>✍️ Sin fichas (escrito)</span>
+          </label>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button type="button" class="btn btn-surface btn-sm" data-rapid-reset>↺ Limpiar</button>
+          <button type="button" class="btn btn-green btn-sm" data-rapid-finish ${okCount + badCount === 0 ? 'disabled' : ''}>
+            💾 Terminar y Guardar
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div class="rapid-list">${cardsHtml}</div>
+  `;
+
+  // Wire filter controls cleanly
+  document.getElementById('rapidLabSel')?.addEventListener('change', (e) => {
+    AppState.rapid.lab = e.target.value;
+    renderRapidView();
+  });
+  document.getElementById('rapidDiffSel')?.addEventListener('change', (e) => {
+    AppState.rapid.difficulty = e.target.value;
+    renderRapidView();
+  });
+  document.getElementById('rapidTypeSel')?.addEventListener('change', (e) => {
+    AppState.rapid.type = e.target.value;
+    renderRapidView();
+  });
+  document.getElementById('rapidStrictChk')?.addEventListener('change', (e) => {
+    AppState.rapid.hideChips = Boolean(e.target.checked);
+    AppState.rapid.chipsRevealed.clear();
+    SoundEngine.playTap();
+    renderRapidView();
+  });
+  const searchEl = document.getElementById('rapidSearchInp');
+  if (searchEl) {
+    searchEl.addEventListener('input', (e) => {
+      const pos = e.target.selectionStart;
+      AppState.rapid.search = e.target.value;
+      renderRapidView();
+      const nextEl = document.getElementById('rapidSearchInp');
+      if (nextEl) {
+        nextEl.focus();
+        nextEl.setSelectionRange(pos, pos);
+      }
+    });
+  }
+}
+
+function recordRapidAnswer(q, isCorrect, extra = {}) {
+  const xp = isCorrect ? 10 : 0;
+  AppState.rapid.answers[q.id] = {
+    status: isCorrect ? 'correct' : 'wrong',
+    ...extra,
+  };
+  if (isCorrect) SoundEngine.playCorrect(1);
+  else SoundEngine.playWrong();
+
+  const newly = Storage.recordAnswer(q.id, isCorrect, xp, { labId: q.labId });
+  if (newly.length) announceAchievements(newly);
+  syncGlobalStats();
+  renderRapidView();
+}
+
+function finishRapidSession() {
+  const entries = Object.values(AppState.rapid.answers).filter(
+    (a) => a.status === 'correct' || a.status === 'wrong'
+  );
+  if (entries.length === 0) return;
+
+  const correct = entries.filter((a) => a.status === 'correct').length;
+  const total = entries.length;
+  const score = Math.round((correct / total) * 100);
+  const durationSec = Math.round((Date.now() - AppState.rapid.startedAt) / 1000);
+  const scopeLab = AppState.rapid.lab === 'all' ? null : getLabById(AppState.rapid.lab);
+  const scopeLabel = `Modo Rápido · ${scopeLab ? scopeLab.shortTitle : 'Unidad III'}`;
+
+  const newly = Storage.recordSession({
+    mode: 'rapid',
+    scopeId: AppState.rapid.lab,
+    scopeLabel,
+    score,
+    correct,
+    total,
+    xpEarned: correct * 10 + 15,
+    bonusXp: 15,
+    durationSec,
+    maxCombo: 0,
+  });
+
+  SoundEngine.playFanfare();
+  if (newly.length) announceAchievements(newly);
+
+  showToast(`Sesión guardada: ${correct}/${total} (${score}%) +15 XP bonus`, 'success', '💾');
+  AppState.rapid.answers = {};
+  AppState.rapid.orderState = {};
+  AppState.rapid.matchState = {};
+  AppState.rapid.chipsRevealed.clear();
+  AppState.rapid.fillDrafts = {};
+  AppState.rapid.startedAt = Date.now();
+  syncGlobalStats();
+  renderRapidView();
+}
+
+/* ==========================================================================
+   10. VIEW 5 — SIMULACRO CRONOMETRADO DE EXAMEN
+   ========================================================================== */
+
+function stopExamTimer() {
+  if (AppState.exam.timerId) {
+    clearInterval(AppState.exam.timerId);
+    AppState.exam.timerId = null;
+  }
+}
+
+function getExamQuestionPool(scope, format = 'mixed') {
+  const all = getAllQuestions(scope);
+  return format === 'written' ? all.filter((q) => q.type === 'fill') : all;
+}
+
+function startExamSession() {
+  const E = AppState.exam;
+  const pool = shuffleArray(getExamQuestionPool(E.scope, E.format));
+  if (pool.length === 0) {
+    showToast(
+      E.format === 'written'
+        ? 'No hay preguntas escritas (completar) en este alcance.'
+        : 'No hay preguntas en este alcance.',
+      'error',
+      '⚠️'
+    );
+    return;
+  }
+
+  const picked = pool.slice(0, Math.min(E.length, pool.length));
+  E.questions = picked;
+  E.currentIndex = 0;
+  E.answers = {};
+  E.flagged = new Set();
+  E.orderBank = {};
+  E.matchMeta = {};
+  E.remainingSec = E.minutes * 60;
+  E.startedAt = Date.now();
+  E.report = null;
+  E.reviewFilter = 'all';
+  E.phase = 'active';
+
+  for (const q of picked) {
+    if (q.type === 'order' && Array.isArray(q.items)) {
+      let sh = shuffleArray(q.items.map((_, i) => i));
+      if (sh.length > 1 && sh.every((v, i) => v === i)) [sh[0], sh[1]] = [sh[1], sh[0]];
+      E.orderBank[q.id] = sh;
+    }
+    if (q.type === 'match' && Array.isArray(q.pairs)) {
+      let right = shuffleArray(q.pairs.map((p, idx) => ({ idx, text: p.right })));
+      if (right.length > 1 && right.every((it, i) => it.idx === i)) {
+        [right[0], right[1]] = [right[1], right[0]];
+      }
+      E.matchMeta[q.id] = { right };
+    }
+  }
+
+  stopExamTimer();
+  E.timerId = setInterval(() => {
+    if (AppState.exam.phase !== 'active') {
+      stopExamTimer();
+      return;
+    }
+    AppState.exam.remainingSec = Math.max(0, AppState.exam.remainingSec - 1);
+    const timerEl = document.getElementById('examTimerDisplay');
+    if (timerEl) {
+      timerEl.textContent = `⏱️ ${formatDuration(AppState.exam.remainingSec)}`;
+      timerEl.classList.toggle('warn-orange', AppState.exam.remainingSec <= 300 && AppState.exam.remainingSec > 60);
+      timerEl.classList.toggle('warn-red', AppState.exam.remainingSec <= 60);
+    }
+    if (AppState.exam.remainingSec <= 0) {
+      stopExamTimer();
+      showToast('⏰ ¡Tiempo agotado! Entregando examen...', 'gold', '⏰');
+      submitExam();
+    }
+  }, 1000);
+
+  SoundEngine.playTap();
+  renderExamView();
+}
+
+function isExamQuestionAnswered(q) {
+  const ans = AppState.exam.answers[q.id];
+  if (ans === undefined || ans === null) return false;
+  if (q.type === 'fill') return String(ans).trim().length > 0;
+  if (q.type === 'order') return Array.isArray(ans) && ans.length === (q.items?.length || 0);
+  if (q.type === 'match') {
+    return typeof ans === 'object' && Object.keys(ans).length === (q.pairs?.length || 0);
+  }
+  return true;
+}
+
+function evaluateExamAnswer(q, ans) {
+  if (ans === undefined || ans === null) return false;
+  if (q.type === 'mcq' || q.type === 'code') return Number(ans) === Number(q.answer);
+  if (q.type === 'tf') return Boolean(ans) === Boolean(q.answer);
+  if (q.type === 'fill') return checkFillAnswer(String(ans), getFillAccepted(q));
+  if (q.type === 'order') {
+    return (
+      Array.isArray(ans) &&
+      ans.length === (q.items?.length || 0) &&
+      ans.every((origIdx, pos) => origIdx === pos)
+    );
+  }
+  if (q.type === 'match') {
+    if (typeof ans !== 'object') return false;
+    const pairs = q.pairs || [];
+    return pairs.every((_, idx) => Number(ans[idx]) === idx);
+  }
+  return false;
+}
+
+function formatUserExamAnswer(q, ans) {
+  if (ans === undefined || ans === null || ans === '') return 'Sin responder';
+  if (q.type === 'mcq' || q.type === 'code') {
+    return q.options?.[Number(ans)] ?? 'Sin responder';
+  }
+  if (q.type === 'tf') return Boolean(ans) ? 'Verdadero' : 'Falso';
+  if (q.type === 'fill') return String(ans);
+  if (q.type === 'order') {
+    if (!Array.isArray(ans) || ans.length === 0) return 'Sin responder';
+    return ans.map((origIdx, pos) => `${pos + 1}. ${q.items?.[origIdx] || ''}`).join(' → ');
+  }
+  if (q.type === 'match') {
+    if (typeof ans !== 'object' || Object.keys(ans).length === 0) return 'Sin responder';
+    return (q.pairs || [])
+      .map((p, idx) => {
+        const chosenRightIdx = ans[idx];
+        const chosenText =
+          chosenRightIdx !== undefined ? q.pairs?.[chosenRightIdx]?.right || '?' : '(sin emparejar)';
+        return `${p.left} ↔ ${chosenText}`;
+      })
+      .join(' · ');
+  }
+  return String(ans);
+}
+
+function submitExam() {
+  stopExamTimer();
+  const E = AppState.exam;
+  const total = E.questions.length;
+  const durationSec = Math.round((Date.now() - E.startedAt) / 1000);
+
+  let correct = 0;
+  const labStats = {};
+  const details = [];
+
+  for (const q of E.questions) {
+    const ans = E.answers[q.id];
+    const ok = evaluateExamAnswer(q, ans);
+    if (ok) correct++;
+
+    const lId = q.labId || 'general';
+    if (!labStats[lId]) {
+      labStats[lId] = {
+        labId: lId,
+        label: q.labShortTitle || q.labTitle || lId,
+        color: q.labColor || '#1cb0f6',
+        correct: 0,
+        total: 0,
+      };
+    }
+    labStats[lId].total++;
+    if (ok) labStats[lId].correct++;
+
+    Storage.recordAnswer(q.id, ok, ok ? 10 : 0, { labId: q.labId });
+    details.push({
+      q,
+      userAnswer: ans,
+      isCorrect: ok,
+    });
+  }
+
+  const score = total > 0 ? Math.round((correct / total) * 100) : 0;
+  const passed = score >= 70;
+  const bonusXp = passed ? 40 : 15;
+  const scopeLab = E.scope === 'all' ? null : getLabById(E.scope);
+  const examPrefix = E.format === 'written' ? 'Simulacro Escrito' : 'Simulacro';
+  const scopeLabel = `${examPrefix} · ${scopeLab ? scopeLab.shortTitle : 'Toda la Unidad III'}`;
+
+  const newly = Storage.recordSession({
+    mode: 'exam',
+    scopeId: E.scope,
+    scopeLabel,
+    score,
+    correct,
+    total,
+    xpEarned: correct * 10 + bonusXp,
+    bonusXp,
+    durationSec,
+    maxCombo: 0,
+  });
+
+  if (passed) SoundEngine.playFanfare();
+  else SoundEngine.playWrong();
+  if (newly.length) announceAchievements(newly);
+
+  E.report = {
+    score,
+    passed,
+    correct,
+    total,
+    durationSec,
+    xpEarned: correct * 10 + bonusXp,
+    labBreakdown: Object.values(labStats),
+    details,
+  };
+  E.phase = 'report';
+  syncGlobalStats();
+  renderExamView();
+}
+
+function renderExamQuestionInput(q) {
+  const E = AppState.exam;
+  const ans = E.answers[q.id];
+
+  if (q.type === 'mcq' || q.type === 'code') {
+    return `
+      <div class="options-grid">
+        ${(q.options || [])
+          .map(
+            (opt, idx) => `
+          <button type="button" class="option-card ${ans === idx ? 'selected' : ''}" data-exam-mcq="${idx}">
+            <span class="key-badge">${idx + 1}</span>
+            <span class="option-text">${formatPromptText(opt)}</span>
+          </button>
+        `
+          )
+          .join('')}
+      </div>
+    `;
+  }
+
+  if (q.type === 'tf') {
+    return `
+      <div class="options-grid tf-grid">
+        ${[
+          { val: true, label: '✅ Verdadero' },
+          { val: false, label: '❌ Falso' },
+        ]
+          .map(
+            (it) => `
+          <button type="button" class="option-card tf-card ${ans === it.val ? 'selected' : ''}" data-exam-tf="${it.val}">
+            <span>${it.label}</span>
+          </button>
+        `
+          )
+          .join('')}
+      </div>
+    `;
+  }
+
+  if (q.type === 'fill') {
+    const val = typeof ans === 'string' ? ans : '';
+    const wordBank = Array.isArray(q.wordBank) ? q.wordBank : [];
+    const hideChips = E.format === 'written' || Storage.getSettings().strictWritten;
+    return `
+      <div class="fill-arena">
+        ${
+          hideChips
+            ? `
+          <div class="strict-written-bar">
+            <span class="strict-written-badge">✍️ Modo Examen Escrito — responde de memoria (sin fichas)</span>
+          </div>
+        `
+            : ''
+        }
+        <input
+          type="text"
+          id="examFillInput"
+          class="fill-input"
+          value="${escapeHtml(val)}"
+          placeholder="${hideChips ? 'Escribe la respuesta exacta de memoria...' : 'Escribe tu respuesta aquí...'}"
+          autocomplete="off"
+          spellcheck="false"
+        />
+        ${
+          !hideChips && wordBank.length > 0
+            ? `<div class="word-bank wordbank-chips">
+                ${wordBank
+                  .map(
+                    (w) =>
+                      `<button type="button" class="word-chip ${val.trim() === String(w).trim() ? 'selected' : ''}" data-exam-fill-word="${escapeHtml(w)}">${escapeHtml(w)}</button>`
+                  )
+                  .join('')}
+              </div>`
+            : ''
+        }
+      </div>
+    `;
+  }
+
+  if (q.type === 'order') {
+    const placed = Array.isArray(ans) ? ans : [];
+    const placedSet = new Set(placed);
+    const bank = E.orderBank[q.id] || (q.items || []).map((_, i) => i);
+    const items = q.items || [];
+    return `
+      <div class="order-arena">
+        <div class="order-actions-row">
+          <span class="wordbank-label">Tu orden (${placed.length}/${items.length}):</span>
+          ${placed.length > 0 ? `<button type="button" class="btn btn-ghost btn-sm" data-exam-order-reset>↺ Reiniciar</button>` : ''}
+        </div>
+        <div class="order-slots-box">
+          ${
+            placed.length === 0
+              ? `<div class="order-empty-hint">Selecciona los pasos abajo en el orden correcto.</div>`
+              : placed
+                  .map(
+                    (origIdx, pos) => `
+                  <button type="button" class="order-tile is-placed" data-exam-order-rm="${pos}">
+                    <span class="order-num">${pos + 1}</span>
+                    <span>${formatPromptText(items[origIdx])}</span>
+                  </button>
+                `
+                  )
+                  .join('')
+          }
+        </div>
+        <div class="order-bank">
+          ${bank
+            .map((origIdx) => {
+              const used = placedSet.has(origIdx);
+              return `
+                <button type="button" class="order-tile ${used ? 'is-used' : ''}" data-exam-order-add="${origIdx}" ${used ? 'disabled' : ''}>
+                  <span>${formatPromptText(items[origIdx])}</span>
+                </button>
+              `;
+            })
+            .join('')}
+        </div>
+      </div>
+    `;
+  }
+
+  if (q.type === 'match') {
+    const map = typeof ans === 'object' && ans !== null ? ans : {};
+    const rightOptions = E.matchMeta[q.id]?.right || (q.pairs || []).map((p, i) => ({ idx: i, text: p.right }));
+    return `
+      <div style="display:flex;flex-direction:column;gap:12px;margin-top:12px;">
+        ${(q.pairs || [])
+          .map((pair, leftIdx) => {
+            const selectedRight = map[leftIdx];
+            return `
+              <div style="padding:12px;border-radius:14px;background:var(--surface-alt);border:2px solid var(--border);display:flex;flex-direction:column;gap:8px;">
+                <div style="font-weight:800;color:var(--text-strong);">${formatPromptText(pair.left)}</div>
+                <select class="control-select" data-exam-match-select="${leftIdx}">
+                  <option value="">-- Selecciona su función --</option>
+                  ${rightOptions
+                    .map(
+                      (r) =>
+                        `<option value="${r.idx}" ${Number(selectedRight) === r.idx ? 'selected' : ''}>${escapeHtml(r.text)}</option>`
+                    )
+                    .join('')}
+                </select>
+              </div>
+            `;
+          })
+          .join('')}
+      </div>
+    `;
+  }
+
+  return '';
+}
+
+function renderExamView() {
+  const container = document.getElementById('view-exam');
+  if (!container) return;
+
+  const E = AppState.exam;
+  const labs = getAllLabs();
+
+  if (E.phase === 'config') {
+    const availableCount = getExamQuestionPool(E.scope, E.format).length;
+    const actualCount = Math.min(E.length, availableCount);
+    const totalAllForFormat = getExamQuestionPool('all', E.format).length;
+    const totalMixed = getAllQuestions('all').length;
+    const totalWritten = getExamQuestionPool('all', 'written').length;
+
+    container.innerHTML = `
+      <div class="view-header">
+        <h1 class="view-title">📝 Simulacro Cronometrado de Examen</h1>
+        <p class="view-subtitle">Condiciones reales de evaluación: reloj en vivo, sin spoilers y reporte detallado por laboratorio.</p>
+      </div>
+
+      <div class="exam-config-card">
+        <div>
+          <div class="config-group-label">1. Formato de Examen</div>
+          <div class="exam-format-grid">
+            <button type="button" class="exam-format-card ${E.format === 'mixed' ? 'active' : ''}" data-exam-format="mixed">
+              <span class="exam-format-icon">🎯</span>
+              <span class="exam-format-title">Mixto (5 mecánicas)</span>
+              <span class="exam-format-desc">Opción múltiple, código, V/F, completar, ordenar y emparejar (${totalMixed} preg.).</span>
+            </button>
+            <button type="button" class="exam-format-card format-written ${E.format === 'written' ? 'active' : ''}" data-exam-format="written">
+              <span class="exam-format-icon">✍️</span>
+              <span class="exam-format-title">Solo Escrito (Completar — Tipo Examen Real)</span>
+              <span class="exam-format-desc">100% completar código de memoria, sin fichas de ayuda (${totalWritten} preg. escritas).</span>
+            </button>
+          </div>
+        </div>
+
+        <div>
+          <div class="config-group-label">2. Alcance del Simulacro</div>
+          <div class="choice-pills">
+            <button type="button" class="choice-pill ${E.scope === 'all' ? 'active' : ''}" data-exam-scope="all">
+              🌟 Toda la Unidad III (${totalAllForFormat} preg.)
+            </button>
+            ${labs
+              .map((l) => {
+                const cnt = getExamQuestionPool(l.id, E.format).length;
+                return `
+              <button type="button" class="choice-pill ${E.scope === l.id ? 'active' : ''}" data-exam-scope="${escapeHtml(l.id)}">
+                ${escapeHtml(l.icon || '📘')} ${escapeHtml(l.shortTitle)} (${cnt})
+              </button>
+            `;
+              })
+              .join('')}
+          </div>
+        </div>
+
+        <div>
+          <div class="config-group-label">3. Cantidad de Preguntas</div>
+          <div class="choice-pills">
+            ${[15, 25, 40]
+              .map(
+                (n) => `
+              <button type="button" class="choice-pill ${E.length === n ? 'active' : ''}" data-exam-length="${n}">
+                ${n} preguntas
+              </button>
+            `
+              )
+              .join('')}
+          </div>
+        </div>
+
+        <div>
+          <div class="config-group-label">4. Tiempo Límite</div>
+          <div class="choice-pills">
+            ${[15, 25, 40]
+              .map(
+                (m) => `
+              <button type="button" class="choice-pill ${E.minutes === m ? 'active' : ''}" data-exam-minutes="${m}">
+                ⏱️ ${m} minutos
+              </button>
+            `
+              )
+              .join('')}
+          </div>
+        </div>
+
+        <div style="padding-top:6px;display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;">
+          <span style="font-size:0.88rem;font-weight:800;color:var(--text-muted)">
+            Se seleccionarán <strong>${actualCount}</strong> ${E.format === 'written' ? 'preguntas escritas (sin fichas)' : 'preguntas aleatorias'}${
+              availableCount < E.length && availableCount > 0
+                ? ` · <em>máximo disponible en este alcance: ${availableCount}</em>`
+                : ''
+            } · Nota aprobatoria: <strong>70%</strong>
+          </span>
+          <button type="button" class="btn ${E.format === 'written' ? 'btn-purple' : 'btn-green'} btn-lg" data-exam-start ${actualCount === 0 ? 'disabled' : ''}>
+            ${
+              E.format === 'written'
+                ? `✍️ Comenzar Simulacro Escrito (${actualCount} preg.)`
+                : `🚀 Comenzar Simulacro (${actualCount} preg.)`
+            }
+          </button>
+        </div>
+      </div>
+    `;
+    return;
+  }
+
+  if (E.phase === 'active') {
+    const q = E.questions[E.currentIndex];
+    const answeredCount = E.questions.filter((item) => isExamQuestionAnswered(item)).length;
+    const isFlagged = E.flagged.has(q.id);
+    const warnCls =
+      E.remainingSec <= 60 ? 'warn-red' : E.remainingSec <= 300 ? 'warn-orange' : '';
+
+    container.innerHTML = `
+      <div class="exam-active-header">
+        <div>
+          <div style="font-size:1.05rem;font-weight:900;color:var(--text-strong);display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <span>Pregunta ${E.currentIndex + 1} de ${E.questions.length}</span>
+            ${
+              E.format === 'written'
+                ? `<span class="hud-pill hud-strict">✍️ Solo Escrito</span>`
+                : ''
+            }
+          </div>
+          <div style="font-size:0.8rem;font-weight:800;color:var(--text-muted);">
+            Respondidas: <span id="examAnsweredCount">${answeredCount}</span>/${E.questions.length} · Marcadas: ${E.flagged.size}
+          </div>
+        </div>
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+          <span id="examTimerDisplay" class="exam-timer ${warnCls}">⏱️ ${formatDuration(E.remainingSec)}</span>
+          <button type="button" class="btn btn-red btn-sm" data-exam-submit-ask>Entregar Examen</button>
+        </div>
+      </div>
+
+      <div class="exam-nav-grid" aria-label="Navegador de preguntas">
+        ${E.questions
+          .map((item, idx) => {
+            const cls = [
+              'exam-q-pill',
+              idx === E.currentIndex ? 'is-current' : '',
+              isExamQuestionAnswered(item) ? 'is-answered' : '',
+              E.flagged.has(item.id) ? 'is-flagged' : '',
+            ].join(' ');
+            return `<button type="button" class="${cls}" data-exam-jump="${idx}">${idx + 1}</button>`;
+          })
+          .join('')}
+      </div>
+
+      <div class="exam-question-card">
+        <div class="question-meta-row">
+          <span class="meta-chip">${escapeHtml(q.labShortTitle || '')}</span>
+          <span class="meta-chip">${escapeHtml(getQuestionTypeLabel(q.type))}</span>
+          <span class="meta-chip diff-${escapeHtml(q.difficulty || 'medium')}">${escapeHtml(getDifficultyLabel(q.difficulty))}</span>
+        </div>
+
+        <h2 class="question-prompt-text" style="margin-bottom:12px;">${formatPromptText(getQuestionText(q))}</h2>
+        ${q.code ? renderCodeBlock(q.code) : ''}
+        ${renderExamQuestionInput(q)}
+
+        <div class="exam-nav-footer">
+          <button type="button" class="btn btn-surface btn-sm" data-exam-prev ${E.currentIndex === 0 ? 'disabled' : ''}>
+            ← Anterior
+          </button>
+          <button type="button" class="btn ${isFlagged ? 'btn-orange' : 'btn-surface'} btn-sm" data-exam-flag>
+            🚩 ${isFlagged ? 'Marcada para revisar' : 'Marcar para revisar'}
+          </button>
+          ${
+            E.currentIndex + 1 >= E.questions.length
+              ? `<button type="button" class="btn btn-green btn-sm" data-exam-submit-ask>Entregar Examen ✓</button>`
+              : `<button type="button" class="btn btn-blue btn-sm" data-exam-next>Siguiente →</button>`
+          }
+        </div>
+      </div>
+    `;
+
+    // Bind input/select events for active exam question
+    const fillInp = document.getElementById('examFillInput');
+    if (fillInp) {
+      fillInp.addEventListener('input', (e) => {
+        E.answers[q.id] = e.target.value;
+        const curPill = container.querySelector(`[data-exam-jump="${E.currentIndex}"]`);
+        if (curPill) curPill.classList.toggle('is-answered', isExamQuestionAnswered(q));
+        const cntEl = document.getElementById('examAnsweredCount');
+        if (cntEl) {
+          cntEl.textContent = String(E.questions.filter((item) => isExamQuestionAnswered(item)).length);
+        }
+      });
+      if (E.format === 'written' || Storage.getSettings().strictWritten) {
+        requestAnimationFrame(() => {
+          fillInp.focus({ preventScroll: true });
+          const len = fillInp.value.length;
+          try {
+            fillInp.setSelectionRange(len, len);
+          } catch {}
+        });
+      }
+    }
+    container.querySelectorAll('[data-exam-match-select]').forEach((sel) => {
+      sel.addEventListener('change', (e) => {
+        const leftIdx = Number(sel.dataset.examMatchSelect);
+        const cur = typeof E.answers[q.id] === 'object' && E.answers[q.id] ? { ...E.answers[q.id] } : {};
+        if (e.target.value === '') delete cur[leftIdx];
+        else cur[leftIdx] = Number(e.target.value);
+        E.answers[q.id] = cur;
+        renderExamView();
+      });
+    });
+    return;
+  }
+
+  // Report Phase
+  const R = E.report;
+  if (!R) return;
+  const filteredDetails =
+    E.reviewFilter === 'wrong'
+      ? R.details.filter((d) => !d.isCorrect)
+      : R.details;
+
+  container.innerHTML = `
+    <div class="exam-report-hero">
+      <div style="display:flex;justify-content:center;margin-bottom:10px;">
+        ${renderPueBot(R.passed ? 'excited' : 'oops', 86)}
+      </div>
+      <div class="exam-stamp ${R.passed ? 'stamp-pass' : 'stamp-fail'}">
+        ${R.passed ? '✅ APROBADO' : '❌ POR REFORZAR'}
+      </div>
+      <h1 class="results-title">${R.score}% (${R.correct}/${R.total})</h1>
+      <p class="results-subtitle">
+        Tiempo usado: ${formatDuration(R.durationSec)} · XP ganados: +${R.xpEarned} XP
+      </p>
+      <div style="margin-top:18px;display:flex;justify-content:center;gap:10px;flex-wrap:wrap;">
+        <button type="button" class="btn btn-green" data-exam-new>🔄 Nuevo Simulacro</button>
+        <button type="button" class="btn btn-red" data-quick-action="practice-mistakes">🩹 Repasar Errores</button>
+        <button type="button" class="btn btn-surface" data-nav="path">🗺️ Volver a la Ruta</button>
+      </div>
+    </div>
+
+    <div class="breakdown-card">
+      <h3 style="font-size:1.05rem;font-weight:900;color:var(--text-strong);">📊 Rendimiento por Laboratorio</h3>
+      ${R.labBreakdown
+        .map((row) => {
+          const pct = row.total > 0 ? Math.round((row.correct / row.total) * 100) : 0;
+          return `
+            <div class="breakdown-row">
+              <div class="breakdown-head">
+                <span>${escapeHtml(row.label)}</span>
+                <span>${row.correct}/${row.total} (${pct}%)</span>
+              </div>
+              <div class="progress-track">
+                <div class="progress-fill" style="width:${pct}%;background:${row.color}"></div>
+              </div>
+            </div>
+          `;
+        })
+        .join('')}
+    </div>
+
+    <div class="breakdown-card">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:14px;">
+        <h3 style="font-size:1.05rem;font-weight:900;color:var(--text-strong);">🔍 Revisión de Respuestas</h3>
+        <div class="filter-bar" style="margin-bottom:0;">
+          <button type="button" class="filter-pill ${E.reviewFilter === 'all' ? 'active' : ''}" data-exam-rev-filter="all">
+            Todas (${R.details.length})
+          </button>
+          <button type="button" class="filter-pill ${E.reviewFilter === 'wrong' ? 'active' : ''}" data-exam-rev-filter="wrong">
+            Falladas (${R.details.filter((d) => !d.isCorrect).length})
+          </button>
+        </div>
+      </div>
+
+      ${
+        filteredDetails.length === 0
+          ? `<p style="font-weight:800;color:var(--green-text);">¡Sin errores que revisar! Dominio total 💎</p>`
+          : filteredDetails
+              .map(
+                (item, i) => `
+            <details class="review-item ${item.isCorrect ? 'rev-correct' : 'rev-wrong'}" ${!item.isCorrect ? 'open' : ''}>
+              <summary style="cursor:pointer;font-weight:800;color:var(--text-strong);">
+                ${item.isCorrect ? '✅' : '❌'} #${i + 1} · ${escapeHtml(item.q.labShortTitle || '')} — ${formatPromptText(getQuestionText(item.q))}
+              </summary>
+              <div style="margin-top:10px;font-size:0.9rem;font-weight:700;">
+                ${item.q.code ? renderCodeBlock(item.q.code) : ''}
+                <p><strong>Tu respuesta:</strong> ${formatPromptText(formatUserExamAnswer(item.q, item.userAnswer))}</p>
+                ${
+                  !item.isCorrect
+                    ? `<p style="color:var(--green-text);margin-top:4px;"><strong>Respuesta correcta:</strong> ${formatPromptText(getCorrectAnswerSummary(item.q))}</p>`
+                    : ''
+                }
+                ${
+                  item.q.explanation
+                    ? `<p style="margin-top:6px;color:var(--text-muted);">${formatPromptText(item.q.explanation)}</p>`
+                    : ''
+                }
+              </div>
+            </details>
+          `
+              )
+              .join('')
+      }
+    </div>
+  `;
+}
+
+/* ==========================================================================
+   11. VIEW 6 — REPASAR ERRORES (2-HIT GRADUATION QUEUE)
+   ========================================================================== */
+
+function renderMistakesView() {
+  const container = document.getElementById('view-mistakes');
+  if (!container) return;
+
+  const mistakeIds = Storage.getMistakeIds();
+  const state = Storage.getState();
+  const allQs = getAllQuestions('all');
+  const qMap = new Map(allQs.map((q) => [q.id, q]));
+  const mistakeQs = mistakeIds.map((id) => qMap.get(id)).filter(Boolean);
+
+  if (mistakeQs.length === 0) {
+    container.innerHTML = `
+      <div class="view-header">
+        <h1 class="view-title">🩹 Cola de Errores</h1>
+        <p class="view-subtitle">Cada pregunta fallada llega aquí hasta que la aciertes 2 veces seguidas.</p>
+      </div>
+      <div class="empty-state">
+        ${renderPueBot('excited', 88)}
+        <div class="empty-title">¡Cola de errores limpia! 🎉</div>
+        <div class="empty-sub">No tienes preguntas pendientes por reforzar. Sigue practicando en la Ruta o prueba un Simulacro de Examen.</div>
+        <button type="button" class="btn btn-green" style="margin-top:8px;" data-nav="path">🗺️ Ir a la Ruta</button>
+      </div>
+    `;
+    return;
+  }
+
+  // Group by Lab
+  const groups = new Map();
+  for (const q of mistakeQs) {
+    const key = q.labShortTitle || q.labTitle || 'General';
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(q);
+  }
+
+  const groupsHtml = [...groups.entries()]
+    .map(
+      ([labLabel, qs]) => `
+      <h3 class="mistake-group-title">📘 ${escapeHtml(labLabel)} (${qs.length})</h3>
+      ${qs
+        .map((q) => {
+          const rec = state.questions[q.id] || {};
+          const hits = rec.reviewHits || 0;
+          return `
+            <article class="mistake-card">
+              <div class="mistake-card-head">
+                <span class="meta-chip">${escapeHtml(q.sectionTitle || '')} · ${escapeHtml(getQuestionTypeLabel(q.type))}</span>
+                <div class="hit-dots" title="Responde bien 2 veces para graduar esta pregunta">
+                  <span>Dominio:</span>
+                  <span class="hit-dot ${hits >= 1 ? 'filled' : ''}"></span>
+                  <span class="hit-dot ${hits >= 2 ? 'filled' : ''}"></span>
+                  <span>(${hits}/2)</span>
+                </div>
+              </div>
+              <p style="font-weight:800;color:var(--text-strong);margin-bottom:8px;">
+                ${formatPromptText(getQuestionText(q))}
+              </p>
+              <details>
+                <summary style="cursor:pointer;font-size:0.84rem;font-weight:800;color:var(--blue-text);">
+                  👁️ Ver solución y explicación
+                </summary>
+                <div style="margin-top:8px;font-size:0.88rem;font-weight:700;">
+                  ${q.code ? renderCodeBlock(q.code) : ''}
+                  <p style="color:var(--green-text);"><strong>Correcta:</strong> ${formatPromptText(getCorrectAnswerSummary(q))}</p>
+                  ${q.explanation ? `<p style="margin-top:4px;color:var(--text-muted);">${formatPromptText(q.explanation)}</p>` : ''}
+                </div>
+              </details>
+            </article>
+          `;
+        })
+        .join('')}
+    `
+    )
+    .join('');
+
+  container.innerHTML = `
+    <div class="view-header">
+      <h1 class="view-title">🩹 Repasar Errores (${mistakeQs.length})</h1>
+      <p class="view-subtitle">Regla de graduación: responde bien <strong>2 veces</strong> una pregunta para dominarla y sacarla de esta cola.</p>
+    </div>
+
+    <div class="mistakes-banner">
+      <div style="display:flex;align-items:center;gap:14px;">
+        ${renderPueBot('thinking', 64)}
+        <div>
+          <div style="font-size:1.1rem;font-weight:900;color:var(--red-text);">
+            ${mistakeQs.length} ${mistakeQs.length === 1 ? 'pregunta esperando revancha' : 'preguntas esperando revancha'}
+          </div>
+          <div style="font-size:0.88rem;font-weight:700;color:var(--text-strong);">
+            Ya has limpiado ${state.stats?.mistakesCleared || 0} errores en total.
+          </div>
+        </div>
+      </div>
+      <button type="button" class="btn btn-red btn-lg" data-quick-action="practice-mistakes">
+        🔥 Practicar mis errores
+      </button>
+    </div>
+
+    ${groupsHtml}
+  `;
+}
+
+/* ==========================================================================
+   12. VIEW 7 — FLASHCARDS 3D
+   ========================================================================== */
+
+function refreshFlashcardDeck(keepShuffle = false) {
+  const F = AppState.flashcards;
+  let cards = getAllFlashcards(F.lab);
+
+  if (F.filterStatus === 'known') {
+    cards = cards.filter((c) => Storage.getFlashcardStatus(c.id) === 'known');
+  } else if (F.filterStatus === 'review') {
+    cards = cards.filter((c) => Storage.getFlashcardStatus(c.id) !== 'known');
+  }
+
+  F.cards = keepShuffle ? shuffleArray(cards) : cards;
+  F.index = Math.min(F.index, Math.max(0, F.cards.length - 1));
+  F.flipped = false;
+}
+
+function renderFlashcardsView() {
+  const container = document.getElementById('view-flashcards');
+  if (!container) return;
+
+  const F = AppState.flashcards;
+  const labs = getAllLabs();
+  const allScopeCards = getAllFlashcards(F.lab);
+  const knownCount = allScopeCards.filter((c) => Storage.getFlashcardStatus(c.id) === 'known').length;
+  const reviewCount = allScopeCards.length - knownCount;
+
+  if (F.cards.length === 0) {
+    refreshFlashcardDeck(false);
+  }
+
+  const card = F.cards[F.index];
+  const cardStatus = card ? Storage.getFlashcardStatus(card.id) : 'unseen';
+  const pct = F.cards.length > 0 ? Math.round(((F.index + 1) / F.cards.length) * 100) : 0;
+
+  container.innerHTML = `
+    <div class="view-header">
+      <h1 class="view-title">🃏 Flashcards 3D</h1>
+      <p class="view-subtitle">Voltea con clic o <kbd class="inline-code">Espacio</kbd> · Navega con <kbd class="inline-code">←</kbd> <kbd class="inline-code">→</kbd>.</p>
+    </div>
+
+    <div class="filter-bar">
+      <button type="button" class="filter-pill ${F.lab === 'all' ? 'active' : ''}" data-fc-lab="all">Todos los Labs</button>
+      ${labs
+        .map(
+          (l) =>
+            `<button type="button" class="filter-pill ${F.lab === l.id ? 'active' : ''}" data-fc-lab="${escapeHtml(l.id)}">${escapeHtml(l.icon || '📘')} ${escapeHtml(l.shortTitle)}</button>`
+        )
+        .join('')}
+    </div>
+
+    <div class="fc-toolbar">
+      <div class="fc-stats">
+        <span style="color:var(--green-text)">✅ Dominadas: ${knownCount}</span>
+        <span style="color:var(--orange-text)">🔄 Por repasar: ${reviewCount}</span>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button type="button" class="filter-pill ${F.filterStatus === 'all' ? 'active' : ''}" data-fc-status="all">Todas</button>
+        <button type="button" class="filter-pill ${F.filterStatus === 'review' ? 'active' : ''}" data-fc-status="review">Por repasar</button>
+        <button type="button" class="filter-pill ${F.filterStatus === 'known' ? 'active' : ''}" data-fc-status="known">Dominadas</button>
+        <button type="button" class="btn btn-surface btn-sm" data-fc-shuffle>🔀 Mezclar</button>
+      </div>
+    </div>
+
+    ${
+      !card
+        ? `
+      <div class="empty-state">
+        ${renderPueBot('happy', 76)}
+        <div class="empty-title">No hay tarjetas en este filtro</div>
+        <div class="empty-sub">Cambia el filtro de estado o selecciona otro laboratorio para seguir estudiando.</div>
+      </div>
+    `
+        : `
+      <div style="display:flex;align-items:center;justify-content:space-between;font-size:0.84rem;font-weight:800;color:var(--text-muted);margin-bottom:6px;">
+        <span>Carta ${F.index + 1} de ${F.cards.length}</span>
+        <span>${cardStatus === 'known' ? '✅ Dominada' : cardStatus === 'review' ? '🔄 En repaso' : '✨ Nueva'}</span>
+      </div>
+      <div class="progress-track">
+        <div class="progress-fill" style="width:${pct}%"></div>
+      </div>
+
+      <div class="fc-scene">
+        <div class="fc-card ${F.flipped ? 'is-flipped' : ''}" data-fc-flip role="button" tabindex="0" aria-label="Voltear flashcard">
+          <div class="fc-face fc-front">
+            <div class="fc-face-top">
+              <span class="meta-chip">${escapeHtml(card.labShortTitle || '')}</span>
+              ${card.tag ? `<span class="meta-chip">${escapeHtml(card.tag)}</span>` : ''}
+            </div>
+            <div class="fc-front-text">${formatPromptText(card.front)}</div>
+            <div class="fc-flip-hint">👆 Toca o pulsa Espacio para ver la respuesta</div>
+          </div>
+
+          <div class="fc-face fc-back">
+            <div class="fc-face-top">
+              <span class="meta-chip" style="background:var(--blue-soft);color:var(--blue-text);">Respuesta</span>
+              <span class="meta-chip">${escapeHtml(card.labShortTitle || '')}</span>
+            </div>
+            <div>
+              <div class="fc-back-text">${formatPromptText(card.back)}</div>
+              ${card.code ? renderCodeBlock(card.code) : ''}
+            </div>
+            <div class="fc-flip-hint">👆 Toca para volver al frente</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="fc-controls">
+        <button type="button" class="btn btn-surface" data-fc-prev ${F.index === 0 ? 'disabled' : ''}>← Anterior</button>
+        <div class="fc-rate-group">
+          <button type="button" class="btn btn-orange" data-fc-rate="review">🔄 Repasar luego</button>
+          <button type="button" class="btn btn-green" data-fc-rate="known">✅ ¡La sé!</button>
+        </div>
+        <button type="button" class="btn btn-surface" data-fc-next ${F.index + 1 >= F.cards.length ? 'disabled' : ''}>Siguiente →</button>
+      </div>
+    `
+    }
+  `;
+}
+
+/* ==========================================================================
+   13. VIEW 8 — GUÍA RÁPIDA & GLOSARIO (CHEATSHEET)
+   ========================================================================== */
+
+function renderCheatsheetView() {
+  const container = document.getElementById('view-cheatsheet');
+  if (!container) return;
+
+  const C = AppState.cheatsheet;
+  const labs = getAllLabs();
+  let items = getAllCheatsheet(C.lab);
+
+  if (C.search.trim()) {
+    const term = C.search.trim().toLowerCase();
+    items = items.filter((it) => {
+      const hay = `${it.title || ''} ${it.category || ''} ${it.summary || ''} ${it.code || ''} ${it.pitfall || ''} ${(it.bullets || []).join(' ')}`.toLowerCase();
+      return hay.includes(term);
+    });
+  }
+
+  container.innerHTML = `
+    <div class="view-header">
+      <h1 class="view-title">📖 Guía Rápida &amp; Glosario</h1>
+      <p class="view-subtitle">Sintaxis clave de Python, LangChain LCEL, Chatbots, Agentes y trampas frecuentes de examen.</p>
+    </div>
+
+    <div class="filter-bar">
+      <button type="button" class="filter-pill ${C.lab === 'all' ? 'active' : ''}" data-cs-lab="all">Todos los Labs</button>
+      ${labs
+        .map(
+          (l) =>
+            `<button type="button" class="filter-pill ${C.lab === l.id ? 'active' : ''}" data-cs-lab="${escapeHtml(l.id)}">${escapeHtml(l.icon || '📘')} ${escapeHtml(l.shortTitle)}</button>`
+        )
+        .join('')}
+    </div>
+
+    <div style="margin-bottom:18px;">
+      <input
+        type="search"
+        id="csSearchInput"
+        class="control-input"
+        value="${escapeHtml(C.search)}"
+        placeholder="🔎 Buscar RunnableParallel, @tool, getpass, partial, AQI..."
+        aria-label="Buscar en guía rápida"
+      />
+    </div>
+
+    <div class="cheatsheet-grid">
+      ${
+        items.length === 0
+          ? `
+        <div class="empty-state">
+          ${renderPueBot('thinking', 72)}
+          <div class="empty-title">Sin coincidencias</div>
+          <div class="empty-sub">Intenta con otro término como "batch", "LCEL", "system" o "Pydantic".</div>
+        </div>
+      `
+          : items
+              .map(
+                (it) => `
+          <article class="cs-card">
+            <div class="cs-card-head">
+              <h3 class="cs-title">
+                ${it.icon ? `<span>${escapeHtml(it.icon)}</span>` : ''}
+                <span>${escapeHtml(it.title)}</span>
+              </h3>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                ${it.category ? `<span class="meta-chip">${escapeHtml(it.category)}</span>` : ''}
+                <span class="meta-chip" style="border-color:${it.labColor};color:var(--text-strong);">${escapeHtml(it.labShortTitle || '')}</span>
+              </div>
+            </div>
+
+            ${it.summary ? `<p class="cs-summary">${formatPromptText(it.summary)}</p>` : ''}
+
+            ${
+              Array.isArray(it.bullets) && it.bullets.length > 0
+                ? `<ul class="cs-bullets">${it.bullets.map((b) => `<li>${formatPromptText(b)}</li>`).join('')}</ul>`
+                : ''
+            }
+
+            ${it.code ? renderCodeBlock(it.code, { copyable: true }) : ''}
+
+            ${
+              it.pitfall
+                ? `
+              <div class="pitfall-box">
+                <span class="pitfall-label">⚠️ Trampa de examen</span>
+                <div>${formatPromptText(it.pitfall)}</div>
+              </div>
+            `
+                : ''
+            }
+          </article>
+        `
+              )
+              .join('')
+      }
+    </div>
+  `;
+
+  const searchEl = document.getElementById('csSearchInput');
+  if (searchEl) {
+    searchEl.addEventListener('input', (e) => {
+      const pos = e.target.selectionStart;
+      AppState.cheatsheet.search = e.target.value;
+      renderCheatsheetView();
+      const nextEl = document.getElementById('csSearchInput');
+      if (nextEl) {
+        nextEl.focus();
+        nextEl.setSelectionRange(pos, pos);
+      }
+    });
+  }
+}
+
+/* ==========================================================================
+   14. VIEW 9 — PERFIL, LOGROS, HISTORIAL Y DATOS
+   ========================================================================== */
+
+function downloadTextFile(filename, content, mime = 'application/json') {
+  const blob = new Blob([content], { type: mime });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+}
+
+function getCustomPackTemplateJson() {
+  return JSON.stringify(
+    {
+      id: 'unidad4-rag',
+      title: 'Parte 6: RAG y Bases Vectoriales',
+      shortTitle: 'Lab 6 · RAG',
+      subtitle: 'Embeddings, ChromaDB, retrievers y generación aumentada',
+      icon: '🧲',
+      color: '#1cb0f6',
+      sections: [
+        {
+          id: 'rag-s1',
+          title: 'Fundamentos de RAG',
+          icon: '🧲',
+          description: 'Cómo conectar documentos externos a un LLM.',
+          questions: [
+            {
+              id: 'rag-q01',
+              type: 'mcq',
+              difficulty: 'easy',
+              prompt: '¿Qué significan las siglas **RAG** en aplicaciones con LLMs?',
+              options: [
+                'Retrieval-Augmented Generation',
+                'Random Attention Graph',
+                'Recursive Agent Gateway',
+                'Runtime API Generator',
+              ],
+              answer: 0,
+              hint: 'Combina recuperación de información + generación.',
+              explanation:
+                'RAG (Retrieval-Augmented Generation) recupera fragmentos relevantes de una base de conocimiento y los inyecta en el prompt del LLM.',
+            },
+            {
+              id: 'rag-q02',
+              type: 'tf',
+              difficulty: 'easy',
+              prompt: 'Los embeddings representan textos como vectores numéricos que capturan similitud semántica.',
+              answer: true,
+              explanation: 'Verdadero. Textos con significado similar quedan cercanos en el espacio vectorial.',
+            },
+          ],
+        },
+      ],
+      flashcards: [
+        {
+          id: 'rag-f01',
+          tag: 'RAG',
+          front: '¿Para qué sirve un Vector Store en RAG?',
+          back: 'Indexa embeddings de fragmentos de texto y permite buscar rápidamente los documentos más similares a la pregunta del usuario.',
+        },
+      ],
+      cheatsheet: [
+        {
+          id: 'rag-c01',
+          title: 'Pipeline básico de RAG',
+          category: 'Arquitectura',
+          summary: 'Carga -> Divide (chunks) -> Embeddings -> Vector Store -> Retriever -> Prompt + LLM.',
+          code: 'docs = retriever.invoke("¿Qué es LCEL?")',
+          pitfall: 'Usar chunks demasiado grandes o sin solapamiento puede degradar la recuperación.',
+        },
+      ],
+    },
+    null,
+    2
+  );
+}
+
+function openCustomPackModal() {
+  openModal({
+    title: '📦 Importar nuevo curso / pack JSON',
+    bodyHtml: `
+      <p style="margin-bottom:10px;">
+        Puedes ampliar EstudiaPue agregando nuevos cursos o laboratorios en formato JSON (con secciones, preguntas, flashcards y guía rápida).
+      </p>
+      <p style="font-size:0.84rem;color:var(--text-muted);margin-bottom:14px;">
+        Descarga la plantilla de ejemplo para ver la estructura exacta y luego sube tu archivo <code>.json</code>.
+      </p>
+    `,
+    actions: [
+      {
+        label: '📄 Descargar Plantilla JSON',
+        cls: 'btn-surface',
+        keepOpen: true,
+        onClick: () => {
+          downloadTextFile('estudiapue-pack-plantilla.json', getCustomPackTemplateJson());
+          showToast('Plantilla JSON descargada', 'success', '📄');
+        },
+      },
+      {
+        label: '📂 Seleccionar archivo JSON',
+        cls: 'btn-green',
+        onClick: () => {
+          document.getElementById('fileImportPack')?.click();
+        },
+      },
+    ],
+  });
+}
+
+function renderProfileView() {
+  const container = document.getElementById('view-profile');
+  if (!container) return;
+
+  const state = Storage.getState();
+  const rankProg = Storage.getNextRankProgress();
+  const labs = getAllLabs();
+  const customPacks = Storage.getCustomPacks();
+  const unlockedSet = new Set(state.achievements || []);
+
+  const modeLabels = {
+    lesson: 'Lección',
+    written: 'Examen Escrito',
+    boss: 'Reto Final',
+    rapid: 'Modo Rápido',
+    exam: 'Simulacro',
+    mistakes: 'Repaso Errores',
+  };
+
+  container.innerHTML = `
+    <div class="view-header">
+      <h1 class="view-title">🏆 Perfil, Logros e Historial</h1>
+      <p class="view-subtitle">Tu avance en IA Unidad III, medallas desbloqueadas y gestión de respaldos.</p>
+    </div>
+
+    <section class="profile-section">
+      <div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:16px;">
+        ${renderPueBot('happy', 74)}
+        <div style="flex:1;min-width:210px;">
+          <div style="font-size:0.8rem;font-weight:900;text-transform:uppercase;color:var(--text-muted);">Rango Actual</div>
+          <div style="font-size:1.45rem;font-weight:900;color:var(--text-strong);">
+            ${rankProg.currentRank.icon} ${escapeHtml(rankProg.currentRank.title)}
+          </div>
+          <div style="font-size:0.88rem;font-weight:700;color:var(--text-muted);">
+            ⚡ ${state.xp} XP totales · 🔥 Racha actual: ${state.streak} días (mejor: ${state.stats?.longestStreak || 0}) · Mejor combo: x${state.stats?.bestCombo || 0}
+          </div>
+        </div>
+      </div>
+
+      <div class="progress-track" style="height:14px;">
+        <div class="progress-fill" style="width:${rankProg.percent}%;background:${rankProg.currentRank.color}"></div>
+      </div>
+      <div style="margin-top:6px;font-size:0.82rem;font-weight:800;color:var(--text-muted);display:flex;justify-content:space-between;">
+        <span>${rankProg.currentRank.title}</span>
+        <span>${rankProg.isMax ? '¡Rango máximo!' : `Faltan ${rankProg.xpToNext} XP para ${rankProg.nextRank.title}`}</span>
+      </div>
+
+      <div style="margin-top:18px;padding-top:14px;border-top:2px solid var(--border);display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+        <span style="font-weight:900;font-size:0.92rem;">🎯 Meta diaria de XP:</span>
+        <div class="choice-pills">
+          ${[50, 100, 200]
+            .map(
+              (goal) => `
+            <button type="button" class="choice-pill ${state.settings.dailyGoal === goal ? 'active' : ''}" data-set-daily-goal="${goal}">
+              ${goal} XP / día
+            </button>
+          `
+            )
+            .join('')}
+        </div>
+      </div>
+    </section>
+
+    <section class="profile-section">
+      <div class="profile-section-title">
+        <span>🏅 Logros (${unlockedSet.size}/${ACHIEVEMENTS.length})</span>
+      </div>
+      <div class="achievements-grid">
+        ${ACHIEVEMENTS.map((ach) => {
+          const isUnlocked = unlockedSet.has(ach.id);
+          return `
+            <div class="ach-card ${isUnlocked ? 'unlocked' : 'locked'}">
+              <div class="ach-icon">${escapeHtml(ach.icon)}</div>
+              <div class="ach-title">${escapeHtml(ach.title)}</div>
+              <div class="ach-desc">${escapeHtml(ach.desc)}</div>
+            </div>
+          `;
+        }).join('')}
+      </div>
+    </section>
+
+    <section class="profile-section">
+      <div class="profile-section-title"><span>📊 Dominio por Laboratorio</span></div>
+      ${labs
+        .map((lab) => {
+          const p = Storage.getLabProgress(lab);
+          return `
+            <div class="breakdown-row">
+              <div class="breakdown-head">
+                <span>${escapeHtml(lab.icon || '📘')} ${escapeHtml(lab.shortTitle || lab.title)}</span>
+                <span>${p.mastered}/${p.total} dominadas (${p.percent}%)</span>
+              </div>
+              <div class="progress-track">
+                <div class="progress-fill" style="width:${p.percent}%;background:${lab.color || '#58cc02'}"></div>
+              </div>
+            </div>
+          `;
+        })
+        .join('')}
+    </section>
+
+    <section class="profile-section">
+      <div class="profile-section-title">
+        <span>🕒 Tus Intentos (${state.history.length})</span>
+        ${
+          state.history.length > 0
+            ? `<button type="button" class="btn btn-ghost btn-sm" data-clear-history>Limpiar historial</button>`
+            : ''
+        }
+      </div>
+      ${
+        state.history.length === 0
+          ? `<p style="font-size:0.9rem;font-weight:700;color:var(--text-muted);">Aún no tienes sesiones registradas. ¡Completa tu primera lección!</p>`
+          : `<div class="history-list">
+              ${state.history
+                .map((h) => {
+                  const sCls = h.score >= 80 ? 'score-high' : h.score >= 60 ? 'score-mid' : 'score-low';
+                  return `
+                    <div class="history-row">
+                      <div>
+                        <div style="font-weight:900;color:var(--text-strong);">${escapeHtml(h.scopeLabel || 'Práctica')}</div>
+                        <div style="font-size:0.78rem;font-weight:700;color:var(--text-muted);">
+                          ${escapeHtml(modeLabels[h.mode] || h.mode)} · ${h.correct}/${h.total} · ⚡ +${h.xpEarned} XP · ${formatDuration(h.durationSec)} · ${formatDateShort(h.date)}
+                        </div>
+                      </div>
+                      <span class="history-score-pill ${sCls}">${h.score}%</span>
+                    </div>
+                  `;
+                })
+                .join('')}
+            </div>`
+      }
+    </section>
+
+    <section class="profile-section">
+      <div class="profile-section-title"><span>💾 Gestión de Datos y Packs</span></div>
+      <div class="data-actions-grid">
+        <button type="button" class="btn btn-blue" data-export-progress>⬇️ Exportar progreso JSON</button>
+        <button type="button" class="btn btn-surface" data-import-progress>⬆️ Importar progreso JSON</button>
+        <button type="button" class="btn btn-purple" data-open-pack-modal>📦 Importar curso/pack JSON</button>
+        <button type="button" class="btn btn-red" data-reset-all>🗑️ Reiniciar progreso</button>
+      </div>
+
+      ${
+        customPacks.length > 0
+          ? `
+        <div style="margin-top:16px;">
+          <div style="font-size:0.84rem;font-weight:900;color:var(--text-muted);text-transform:uppercase;">Packs personalizados instalados</div>
+          ${customPacks
+            .map(
+              (pack) => `
+            <div class="custom-pack-item">
+              <div>
+                <strong>${escapeHtml(pack.icon || '📦')} ${escapeHtml(pack.title)}</strong>
+                <div style="font-size:0.78rem;color:var(--text-muted);">ID: ${escapeHtml(pack.id)}</div>
+              </div>
+              <button type="button" class="btn btn-ghost btn-sm" style="color:var(--red-text);" data-remove-pack="${escapeHtml(pack.id)}">
+                Eliminar
+              </button>
+            </div>
+          `
+            )
+            .join('')}
+        </div>
+      `
+          : ''
+      }
+    </section>
+  `;
+}
+
+/* ==========================================================================
+   15. GLOBAL DELEGATED EVENT LISTENERS & KEYBOARD SHORTCUTS
+   ========================================================================== */
+
+function handleGlobalClick(e) {
+  const target = e.target;
+
+  // 1. Copy code button (Cheatsheet / Code blocks)
+  const copyBtn = target.closest('[data-copy-code]');
+  if (copyBtn) {
+    const raw = decodeURIComponent(copyBtn.dataset.copyCode || '');
+    navigator.clipboard?.writeText(raw).then(
+      () => {
+        copyBtn.textContent = '✅ ¡Copiado!';
+        SoundEngine.playTap();
+        setTimeout(() => {
+          copyBtn.textContent = '📋 Copiar código';
+        }, 1800);
+      },
+      () => showToast('No se pudo copiar al portapapeles.', 'error', '⚠️')
+    );
+    return;
+  }
+
+  // 2. Navigation buttons
+  const navBtn = target.closest('[data-nav]');
+  if (navBtn) {
+    navigateTo(navBtn.dataset.nav);
+    return;
+  }
+
+  // 3. Hearts & Strict Written toggles inside right rail
+  if (target.closest('[data-toggle-hearts]')) {
+    toggleHeartsMode();
+    return;
+  }
+
+  if (target.closest('[data-toggle-strict]')) {
+    toggleStrictWrittenMode();
+    return;
+  }
+
+  // 4. Quick actions
+  const quickBtn = target.closest('[data-quick-action]');
+  if (quickBtn) {
+    const act = quickBtn.dataset.quickAction;
+    if (act === 'written-drill') {
+      const scope = quickBtn.dataset.writtenScope || AppState.pathScope || 'all';
+      const fillQs = shuffleArray(getAllQuestions(scope).filter((q) => q.type === 'fill'));
+      if (fillQs.length === 0) {
+        showToast('No hay preguntas de completar disponibles en este alcance.', 'error', '⚠️');
+        return;
+      }
+      const scopeLab = scope === 'all' ? null : getLabById(scope);
+      startLesson({
+        questions: fillQs,
+        mode: 'written',
+        scopeId: scope,
+        scopeLabel: `✍️ Examen Escrito · ${scopeLab ? scopeLab.shortTitle : 'Unidad III'} (${fillQs.length})`,
+        strictWritten: true,
+      });
+    } else if (act === 'random-20') {
+      const qs = shuffleArray(getAllQuestions('all')).slice(0, 20);
+      startLesson({
+        questions: qs,
+        mode: 'lesson',
+        scopeId: 'all',
+        scopeLabel: 'Práctica Aleatoria (20 preguntas)',
+      });
+    } else if (act === 'practice-mistakes') {
+      const ids = Storage.getMistakeIds();
+      const map = new Map(getAllQuestions('all').map((q) => [q.id, q]));
+      const qs = ids.map((id) => map.get(id)).filter(Boolean);
+      if (qs.length === 0) {
+        showToast('¡No tienes errores pendientes!', 'success', '🎉');
+        navigateTo('mistakes');
+        return;
+      }
+      startLesson({
+        questions: shuffleArray(qs),
+        mode: 'mistakes',
+        scopeId: 'mistakes',
+        scopeLabel: `Repaso de Errores (${qs.length})`,
+      });
+    }
+    return;
+  }
+
+  // 5. Open Custom Pack Modal
+  if (target.closest('[data-open-pack-modal]')) {
+    openCustomPackModal();
+    return;
+  }
+
+  // 6. PATH VIEW actions
+  const pathScopeBtn = target.closest('[data-path-scope]');
+  if (pathScopeBtn) {
+    AppState.pathScope = pathScopeBtn.dataset.pathScope;
+    SoundEngine.playTap();
+    renderPathView();
+    return;
+  }
+
+  const secBtn = target.closest('[data-launch-section]');
+  if (secBtn) {
+    const [labId, secId] = secBtn.dataset.launchSection.split('::');
+    const lab = getLabById(labId);
+    const sec = lab?.sections?.find((s) => s.id === secId);
+    const qs = getQuestionsBySection(labId, secId);
+    startLesson({
+      questions: qs,
+      mode: 'lesson',
+      scopeId: labId,
+      scopeLabel: `${lab?.shortTitle || labId} · ${sec?.title || secId}`,
+    });
+    return;
+  }
+
+  const labBtn = target.closest('[data-launch-lab]');
+  if (labBtn) {
+    const labId = labBtn.dataset.launchLab;
+    const lab = getLabById(labId);
+    const qs = shuffleArray(getAllQuestions(labId));
+    startLesson({
+      questions: qs,
+      mode: 'lesson',
+      scopeId: labId,
+      scopeLabel: `${lab?.shortTitle || labId} · Todo el Lab`,
+    });
+    return;
+  }
+
+  const labWrittenBtn = target.closest('[data-launch-lab-written]');
+  if (labWrittenBtn) {
+    const labId = labWrittenBtn.dataset.launchLabWritten;
+    const lab = getLabById(labId);
+    const qs = shuffleArray(getAllQuestions(labId).filter((q) => q.type === 'fill'));
+    if (qs.length === 0) {
+      showToast('Este laboratorio no tiene preguntas escritas aún.', 'error', '⚠️');
+      return;
+    }
+    startLesson({
+      questions: qs,
+      mode: 'written',
+      scopeId: labId,
+      scopeLabel: `✍️ Escrito · ${lab?.shortTitle || labId} (${qs.length})`,
+      strictWritten: true,
+    });
+    return;
+  }
+
+  const bossBtn = target.closest('[data-launch-boss]');
+  if (bossBtn) {
+    const labId = bossBtn.dataset.launchBoss;
+    const lab = getLabById(labId);
+    const qs = shuffleArray(getAllQuestions(labId)).slice(0, 12);
+    startLesson({
+      questions: qs,
+      mode: 'boss',
+      scopeId: labId,
+      scopeLabel: `👑 Reto Final · ${lab?.shortTitle || labId}`,
+    });
+    return;
+  }
+
+  // 7. LESSON VIEW actions
+  if (AppState.currentView === 'lesson' && AppState.lesson) {
+    const L = AppState.lesson;
+    const rt = L.rt;
+
+    if (target.closest('[data-lesson-exit]')) {
+      openModal({
+        title: '¿Salir de la lección?',
+        bodyHtml: '<p>Tu progreso de las preguntas ya respondidas se guarda automáticamente, pero esta sesión quedará incompleta.</p>',
+        actions: [
+          { label: 'Seguir estudiando', cls: 'btn-green' },
+          {
+            label: 'Salir a la Ruta',
+            cls: 'btn-surface',
+            onClick: () => {
+              AppState.lesson = null;
+              navigateTo('path');
+            },
+          },
+        ],
+      });
+      return;
+    }
+
+    const optBtn = target.closest('[data-lesson-option]');
+    if (optBtn && !rt.checked) {
+      rt.selectedOption = Number(optBtn.dataset.lessonOption);
+      SoundEngine.playTap();
+      renderLessonView();
+      return;
+    }
+
+    const tfBtn = target.closest('[data-lesson-tf]');
+    if (tfBtn && !rt.checked) {
+      rt.selectedOption = tfBtn.dataset.lessonTf === 'true';
+      SoundEngine.playTap();
+      renderLessonView();
+      return;
+    }
+
+    const wordBtn = target.closest('[data-lesson-word]');
+    if (wordBtn && !rt.checked) {
+      rt.fillValue = wordBtn.dataset.lessonWord || '';
+      SoundEngine.playTap();
+      renderLessonView();
+      return;
+    }
+
+    if (target.closest('[data-lesson-toggle-bank]') && !rt.checked) {
+      rt.revealWordBank = !rt.revealWordBank;
+      SoundEngine.playTap();
+      renderLessonView();
+      return;
+    }
+
+    const addOrd = target.closest('[data-lesson-order-add]');
+    if (addOrd && !rt.checked) {
+      const idx = Number(addOrd.dataset.lessonOrderAdd);
+      if (!rt.orderPlaced.includes(idx)) {
+        rt.orderPlaced.push(idx);
+        SoundEngine.playTap();
+        renderLessonView();
+      }
+      return;
+    }
+
+    const rmOrd = target.closest('[data-lesson-order-remove]');
+    if (rmOrd && !rt.checked) {
+      const pos = Number(rmOrd.dataset.lessonOrderRemove);
+      rt.orderPlaced.splice(pos, 1);
+      SoundEngine.playTap();
+      renderLessonView();
+      return;
+    }
+
+    if (target.closest('[data-lesson-order-reset]') && !rt.checked) {
+      rt.orderPlaced = [];
+      SoundEngine.playTap();
+      renderLessonView();
+      return;
+    }
+
+    const matchL = target.closest('[data-lesson-match-left]');
+    if (matchL) {
+      handleLessonMatchClick('left', Number(matchL.dataset.lessonMatchLeft));
+      return;
+    }
+
+    const matchR = target.closest('[data-lesson-match-right]');
+    if (matchR) {
+      handleLessonMatchClick('right', Number(matchR.dataset.lessonMatchRight));
+      return;
+    }
+
+    if (target.closest('[data-lesson-hint]')) {
+      rt.hintOpen = !rt.hintOpen;
+      SoundEngine.playTap();
+      renderLessonView();
+      return;
+    }
+
+    if (target.closest('[data-lesson-skip]')) {
+      skipLessonQuestion();
+      return;
+    }
+
+    if (target.closest('[data-lesson-check]')) {
+      if (canCheckCurrentLessonQuestion()) evaluateAndRecordLessonAnswer();
+      return;
+    }
+
+    if (target.closest('[data-lesson-next]')) {
+      advanceLesson();
+      return;
+    }
+  }
+
+  // 8. RESULTS REPLAY
+  if (target.closest('[data-results-replay]') && AppState.results?.replayConfig) {
+    const cfg = AppState.results.replayConfig;
+    startLesson({
+      ...cfg,
+      questions: shuffleArray(cfg.questions),
+    });
+    return;
+  }
+
+  // 9. RAPID MODE actions
+  if (AppState.currentView === 'rapid') {
+    const qLookup = (qid) => getAllQuestions('all').find((x) => x.id === qid);
+
+    const rMcq = target.closest('[data-rapid-mcq]');
+    if (rMcq) {
+      const [qid, idxStr] = rMcq.dataset.rapidMcq.split('::');
+      const q = qLookup(qid);
+      if (q && !AppState.rapid.answers[qid]) {
+        const idx = Number(idxStr);
+        recordRapidAnswer(q, idx === Number(q.answer), { selected: idx });
+      }
+      return;
+    }
+
+    const rTf = target.closest('[data-rapid-tf]');
+    if (rTf) {
+      const [qid, valStr] = rTf.dataset.rapidTf.split('::');
+      const q = qLookup(qid);
+      if (q && !AppState.rapid.answers[qid]) {
+        const val = valStr === 'true';
+        recordRapidAnswer(q, val === Boolean(q.answer), { selected: val });
+      }
+      return;
+    }
+
+    const rFillWord = target.closest('[data-rapid-fill-word]');
+    if (rFillWord) {
+      const sep = rFillWord.dataset.rapidFillWord.indexOf('::');
+      const qid = rFillWord.dataset.rapidFillWord.slice(0, sep);
+      const word = rFillWord.dataset.rapidFillWord.slice(sep + 2);
+      const inp = document.querySelector(`[data-rapid-fill-input="${CSS.escape(qid)}"]`);
+      if (inp) inp.value = word;
+      AppState.rapid.fillDrafts[qid] = word;
+      SoundEngine.playTap();
+      return;
+    }
+
+    const rRevealBank = target.closest('[data-rapid-reveal-bank]');
+    if (rRevealBank) {
+      const qid = rRevealBank.dataset.rapidRevealBank;
+      if (AppState.rapid.chipsRevealed.has(qid)) AppState.rapid.chipsRevealed.delete(qid);
+      else AppState.rapid.chipsRevealed.add(qid);
+      SoundEngine.playTap();
+      renderRapidView();
+      return;
+    }
+
+    const rFillCheck = target.closest('[data-rapid-fill-check]');
+    if (rFillCheck) {
+      const qid = rFillCheck.dataset.rapidFillCheck;
+      const q = qLookup(qid);
+      const inp = document.querySelector(`[data-rapid-fill-input="${CSS.escape(qid)}"]`);
+      const val = inp ? inp.value.trim() : '';
+      if (!val) {
+        showToast('Escribe o elige una respuesta primero.', 'error', '✏️');
+        return;
+      }
+      if (q && !AppState.rapid.answers[qid]) {
+        recordRapidAnswer(q, checkFillAnswer(val, getFillAccepted(q)), { value: val });
+      }
+      return;
+    }
+
+    const rOrdAdd = target.closest('[data-rapid-order-add]');
+    if (rOrdAdd) {
+      const [qid, idxStr] = rOrdAdd.dataset.rapidOrderAdd.split('::');
+      const st = AppState.rapid.orderState[qid];
+      const idx = Number(idxStr);
+      if (st && !st.placed.includes(idx)) {
+        st.placed.push(idx);
+        SoundEngine.playTap();
+        renderRapidView();
+      }
+      return;
+    }
+
+    const rOrdRm = target.closest('[data-rapid-order-rm]');
+    if (rOrdRm) {
+      const [qid, posStr] = rOrdRm.dataset.rapidOrderRm.split('::');
+      const st = AppState.rapid.orderState[qid];
+      if (st) {
+        st.placed.splice(Number(posStr), 1);
+        SoundEngine.playTap();
+        renderRapidView();
+      }
+      return;
+    }
+
+    const rOrdReset = target.closest('[data-rapid-order-reset]');
+    if (rOrdReset) {
+      const st = AppState.rapid.orderState[rOrdReset.dataset.rapidOrderReset];
+      if (st) {
+        st.placed = [];
+        SoundEngine.playTap();
+        renderRapidView();
+      }
+      return;
+    }
+
+    const rOrdCheck = target.closest('[data-rapid-order-check]');
+    if (rOrdCheck) {
+      const qid = rOrdCheck.dataset.rapidOrderCheck;
+      const q = qLookup(qid);
+      const st = AppState.rapid.orderState[qid];
+      if (q && st && !AppState.rapid.answers[qid]) {
+        const ok = st.placed.length === q.items.length && st.placed.every((v, i) => v === i);
+        recordRapidAnswer(q, ok);
+      }
+      return;
+    }
+
+    const rMatchL = target.closest('[data-rapid-match-l]');
+    if (rMatchL) {
+      const [qid, idxStr] = rMatchL.dataset.rapidMatchL.split('::');
+      const st = AppState.rapid.matchState[qid];
+      const idx = Number(idxStr);
+      if (st && !st.matched.has(idx)) {
+        st.selectedLeft = st.selectedLeft === idx ? null : idx;
+        SoundEngine.playTap();
+        renderRapidView();
+      }
+      return;
+    }
+
+    const rMatchR = target.closest('[data-rapid-match-r]');
+    if (rMatchR) {
+      const [qid, idxStr] = rMatchR.dataset.rapidMatchR.split('::');
+      const q = qLookup(qid);
+      const st = AppState.rapid.matchState[qid];
+      const rIdx = Number(idxStr);
+      if (!q || !st || st.matched.has(rIdx)) return;
+      if (st.selectedLeft === null) {
+        showToast('Selecciona primero un concepto a la izquierda.', 'success', '👈');
+        return;
+      }
+      const lIdx = st.selectedLeft;
+      if (lIdx === rIdx) {
+        st.matched.add(lIdx);
+        st.selectedLeft = null;
+        SoundEngine.playCorrect(st.matched.size);
+        if (st.matched.size === st.left.length) {
+          recordRapidAnswer(q, st.errors === 0);
+        } else {
+          renderRapidView();
+        }
+      } else {
+        st.errors++;
+        st.wrongPair = { left: lIdx, right: rIdx };
+        st.selectedLeft = null;
+        SoundEngine.playWrong();
+        renderRapidView();
+        setTimeout(() => {
+          if (AppState.rapid.matchState[qid]) {
+            AppState.rapid.matchState[qid].wrongPair = null;
+            renderRapidView();
+          }
+        }, 450);
+      }
+      return;
+    }
+
+    const rHint = target.closest('[data-rapid-hint]');
+    if (rHint) {
+      const qid = rHint.dataset.rapidHint;
+      if (AppState.rapid.hintsOpen.has(qid)) AppState.rapid.hintsOpen.delete(qid);
+      else AppState.rapid.hintsOpen.add(qid);
+      SoundEngine.playTap();
+      renderRapidView();
+      return;
+    }
+
+    const rSkip = target.closest('[data-rapid-skip]');
+    if (rSkip) {
+      AppState.rapid.answers[rSkip.dataset.rapidSkip] = { status: 'skipped' };
+      SoundEngine.playTap();
+      renderRapidView();
+      return;
+    }
+
+    if (target.closest('[data-rapid-reset]')) {
+      AppState.rapid.answers = {};
+      AppState.rapid.orderState = {};
+      AppState.rapid.matchState = {};
+      AppState.rapid.hintsOpen.clear();
+      AppState.rapid.chipsRevealed.clear();
+      AppState.rapid.fillDrafts = {};
+      AppState.rapid.startedAt = Date.now();
+      SoundEngine.playTap();
+      renderRapidView();
+      return;
+    }
+
+    if (target.closest('[data-rapid-finish]')) {
+      finishRapidSession();
+      return;
+    }
+  }
+
+  // 10. EXAM MODE actions
+  if (AppState.currentView === 'exam') {
+    const E = AppState.exam;
+
+    const exFormat = target.closest('[data-exam-format]');
+    if (exFormat) {
+      E.format = exFormat.dataset.examFormat === 'written' ? 'written' : 'mixed';
+      SoundEngine.playTap();
+      renderExamView();
+      return;
+    }
+
+    const exScope = target.closest('[data-exam-scope]');
+    if (exScope) {
+      E.scope = exScope.dataset.examScope;
+      SoundEngine.playTap();
+      renderExamView();
+      return;
+    }
+
+    const exLen = target.closest('[data-exam-length]');
+    if (exLen) {
+      E.length = Number(exLen.dataset.examLength);
+      SoundEngine.playTap();
+      renderExamView();
+      return;
+    }
+
+    const exMin = target.closest('[data-exam-minutes]');
+    if (exMin) {
+      E.minutes = Number(exMin.dataset.examMinutes);
+      SoundEngine.playTap();
+      renderExamView();
+      return;
+    }
+
+    if (target.closest('[data-exam-start]')) {
+      startExamSession();
+      return;
+    }
+
+    if (target.closest('[data-exam-new]')) {
+      E.phase = 'config';
+      E.report = null;
+      SoundEngine.playTap();
+      renderExamView();
+      return;
+    }
+
+    const revFilter = target.closest('[data-exam-rev-filter]');
+    if (revFilter) {
+      E.reviewFilter = revFilter.dataset.examRevFilter;
+      renderExamView();
+      return;
+    }
+
+    if (E.phase === 'active') {
+      const q = E.questions[E.currentIndex];
+
+      const jumpBtn = target.closest('[data-exam-jump]');
+      if (jumpBtn) {
+        E.currentIndex = Number(jumpBtn.dataset.examJump);
+        SoundEngine.playTap();
+        renderExamView();
+        return;
+      }
+
+      if (target.closest('[data-exam-prev]') && E.currentIndex > 0) {
+        E.currentIndex--;
+        SoundEngine.playTap();
+        renderExamView();
+        return;
+      }
+
+      if (target.closest('[data-exam-next]') && E.currentIndex + 1 < E.questions.length) {
+        E.currentIndex++;
+        SoundEngine.playTap();
+        renderExamView();
+        return;
+      }
+
+      if (target.closest('[data-exam-flag]')) {
+        if (E.flagged.has(q.id)) E.flagged.delete(q.id);
+        else E.flagged.add(q.id);
+        SoundEngine.playTap();
+        renderExamView();
+        return;
+      }
+
+      const exMcq = target.closest('[data-exam-mcq]');
+      if (exMcq) {
+        E.answers[q.id] = Number(exMcq.dataset.examMcq);
+        SoundEngine.playTap();
+        renderExamView();
+        return;
+      }
+
+      const exTf = target.closest('[data-exam-tf]');
+      if (exTf) {
+        E.answers[q.id] = exTf.dataset.examTf === 'true';
+        SoundEngine.playTap();
+        renderExamView();
+        return;
+      }
+
+      const exWord = target.closest('[data-exam-fill-word]');
+      if (exWord) {
+        E.answers[q.id] = exWord.dataset.examFillWord || '';
+        SoundEngine.playTap();
+        renderExamView();
+        return;
+      }
+
+      const exOrdAdd = target.closest('[data-exam-order-add]');
+      if (exOrdAdd) {
+        const cur = Array.isArray(E.answers[q.id]) ? [...E.answers[q.id]] : [];
+        const idx = Number(exOrdAdd.dataset.examOrderAdd);
+        if (!cur.includes(idx)) {
+          cur.push(idx);
+          E.answers[q.id] = cur;
+          SoundEngine.playTap();
+          renderExamView();
+        }
+        return;
+      }
+
+      const exOrdRm = target.closest('[data-exam-order-rm]');
+      if (exOrdRm) {
+        const cur = Array.isArray(E.answers[q.id]) ? [...E.answers[q.id]] : [];
+        cur.splice(Number(exOrdRm.dataset.examOrderRm), 1);
+        E.answers[q.id] = cur;
+        SoundEngine.playTap();
+        renderExamView();
+        return;
+      }
+
+      if (target.closest('[data-exam-order-reset]')) {
+        E.answers[q.id] = [];
+        SoundEngine.playTap();
+        renderExamView();
+        return;
+      }
+
+      if (target.closest('[data-exam-submit-ask]')) {
+        const answered = E.questions.filter((item) => isExamQuestionAnswered(item)).length;
+        const missing = E.questions.length - answered;
+        openModal({
+          title: '📝 ¿Entregar Simulacro?',
+          bodyHtml: `<p>Has respondido <strong>${answered} de ${E.questions.length}</strong> preguntas${
+            missing > 0 ? ` (quedan <strong>${missing}</strong> sin responder)` : ''
+          }. Al entregar verás tu calificación y revisión completa.</p>`,
+          actions: [
+            { label: 'Seguir revisando', cls: 'btn-surface' },
+            { label: '✅ Entregar ahora', cls: 'btn-green', onClick: () => submitExam() },
+          ],
+        });
+        return;
+      }
+    }
+  }
+
+  // 11. FLASHCARDS actions
+  if (AppState.currentView === 'flashcards') {
+    const F = AppState.flashcards;
+
+    const fcLab = target.closest('[data-fc-lab]');
+    if (fcLab) {
+      F.lab = fcLab.dataset.fcLab;
+      F.index = 0;
+      refreshFlashcardDeck(false);
+      SoundEngine.playTap();
+      renderFlashcardsView();
+      return;
+    }
+
+    const fcStatus = target.closest('[data-fc-status]');
+    if (fcStatus) {
+      F.filterStatus = fcStatus.dataset.fcStatus;
+      F.index = 0;
+      refreshFlashcardDeck(false);
+      SoundEngine.playTap();
+      renderFlashcardsView();
+      return;
+    }
+
+    if (target.closest('[data-fc-shuffle]')) {
+      F.index = 0;
+      refreshFlashcardDeck(true);
+      SoundEngine.playTap();
+      renderFlashcardsView();
+      return;
+    }
+
+    if (target.closest('[data-fc-flip]')) {
+      F.flipped = !F.flipped;
+      SoundEngine.playTap();
+      renderFlashcardsView();
+      return;
+    }
+
+    if (target.closest('[data-fc-prev]') && F.index > 0) {
+      F.index--;
+      F.flipped = false;
+      SoundEngine.playTap();
+      renderFlashcardsView();
+      return;
+    }
+
+    if (target.closest('[data-fc-next]') && F.index + 1 < F.cards.length) {
+      F.index++;
+      F.flipped = false;
+      SoundEngine.playTap();
+      renderFlashcardsView();
+      return;
+    }
+
+    const rateBtn = target.closest('[data-fc-rate]');
+    if (rateBtn && F.cards[F.index]) {
+      const status = rateBtn.dataset.fcRate;
+      const card = F.cards[F.index];
+      Storage.setFlashcardStatus(card.id, status);
+      if (status === 'known') SoundEngine.playCorrect(2);
+      else SoundEngine.playTap();
+
+      if (F.index + 1 < F.cards.length) {
+        F.index++;
+      }
+      F.flipped = false;
+      if (F.filterStatus !== 'all') {
+        refreshFlashcardDeck(false);
+      }
+      renderFlashcardsView();
+      return;
+    }
+  }
+
+  // 12. CHEATSHEET actions
+  const csLab = target.closest('[data-cs-lab]');
+  if (csLab) {
+    AppState.cheatsheet.lab = csLab.dataset.csLab;
+    SoundEngine.playTap();
+    renderCheatsheetView();
+    return;
+  }
+
+  // 13. PROFILE actions
+  const goalBtn = target.closest('[data-set-daily-goal]');
+  if (goalBtn) {
+    Storage.updateSettings({ dailyGoal: Number(goalBtn.dataset.setDailyGoal) });
+    SoundEngine.playTap();
+    syncGlobalStats();
+    renderProfileView();
+    showToast('Meta diaria actualizada', 'success', '🎯');
+    return;
+  }
+
+  if (target.closest('[data-clear-history]')) {
+    const state = Storage.getState();
+    state.history = [];
+    Storage.save();
+    SoundEngine.playTap();
+    renderProfileView();
+    showToast('Historial limpiado', 'success', '🧹');
+    return;
+  }
+
+  if (target.closest('[data-export-progress]')) {
+    downloadTextFile(
+      `estudiapue-respaldo-${new Date().toISOString().slice(0, 10)}.json`,
+      Storage.exportJSON()
+    );
+    SoundEngine.playTap();
+    showToast('Respaldo JSON exportado', 'success', '⬇️');
+    return;
+  }
+
+  if (target.closest('[data-import-progress]')) {
+    document.getElementById('fileImportProgress')?.click();
+    return;
+  }
+
+  const rmPack = target.closest('[data-remove-pack]');
+  if (rmPack) {
+    const packId = rmPack.dataset.removePack;
+    Storage.removeCustomPack(packId);
+    if (AppState.pathScope === packId) AppState.pathScope = 'all';
+    SoundEngine.playTap();
+    renderProfileView();
+    showToast('Pack personalizado eliminado', 'success', '🗑️');
+    return;
+  }
+
+  if (target.closest('[data-reset-all]')) {
+    openModal({
+      title: '⚠️ ¿Reiniciar todo el progreso?',
+      bodyHtml:
+        '<p>Esto borrará tu XP, racha, logros, historial, cola de errores y flashcards guardadas. Esta acción no se puede deshacer.</p>',
+      actions: [
+        { label: 'Cancelar', cls: 'btn-surface' },
+        {
+          label: 'Sí, reiniciar todo',
+          cls: 'btn-red',
+          onClick: () => {
+            Storage.resetAll();
+            applySettingsToDom();
+            syncGlobalStats();
+            renderProfileView();
+            showToast('Progreso reiniciado desde cero', 'success', '✨');
+          },
+        },
+      ],
+    });
+  }
+}
+
+function handleKeyboardShortcuts(e) {
+  const modalOpen = !document.getElementById('modalRoot')?.classList.contains('hidden');
+  if (modalOpen) {
+    if (e.key === 'Escape') closeModal();
+    return;
+  }
+
+  const tag = (document.activeElement?.tagName || '').toLowerCase();
+  const isTyping = tag === 'input' || tag === 'textarea' || tag === 'select';
+
+  // Lesson View Shortcuts
+  if (AppState.currentView === 'lesson' && AppState.lesson) {
+    const L = AppState.lesson;
+    const q = L.questions[L.index];
+    const rt = L.rt;
+
+    if (e.key === 'Enter') {
+      if (rt.checked) {
+        e.preventDefault();
+        advanceLesson();
+        return;
+      }
+      if (canCheckCurrentLessonQuestion()) {
+        e.preventDefault();
+        evaluateAndRecordLessonAnswer();
+        return;
+      }
+    }
+
+    // Rapid Mode: pressing Enter in a fill input checks that question immediately
+  if (AppState.currentView === 'rapid' && e.key === 'Enter' && tag === 'input') {
+    const qid = document.activeElement?.dataset?.rapidFillInput;
+    if (qid) {
+      e.preventDefault();
+      document.querySelector(`[data-rapid-fill-check="${CSS.escape(qid)}"]`)?.click();
+      return;
+    }
+  }
+
+  if (isTyping) return;
+
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      document.querySelector('[data-lesson-exit]')?.click();
+      return;
+    }
+
+    if (!rt.checked) {
+      if (e.key.toLowerCase() === 'h' && q.hint) {
+        e.preventDefault();
+        rt.hintOpen = !rt.hintOpen;
+        SoundEngine.playTap();
+        renderLessonView();
+        return;
+      }
+      if (e.key.toLowerCase() === 's') {
+        e.preventDefault();
+        skipLessonQuestion();
+        return;
+      }
+      if ((q.type === 'mcq' || q.type === 'code') && ['1', '2', '3', '4'].includes(e.key)) {
+        const idx = Number(e.key) - 1;
+        if (q.options && idx < q.options.length) {
+          rt.selectedOption = idx;
+          SoundEngine.playTap();
+          renderLessonView();
+        }
+        return;
+      }
+      if (q.type === 'tf' && (e.key === '1' || e.key === '2')) {
+        rt.selectedOption = e.key === '1';
+        SoundEngine.playTap();
+        renderLessonView();
+        return;
+      }
+    }
+    return;
+  }
+
+  // Rapid Mode: pressing Enter in a fill input checks that question immediately
+  if (AppState.currentView === 'rapid' && e.key === 'Enter' && tag === 'input') {
+    const qid = document.activeElement?.dataset?.rapidFillInput;
+    if (qid) {
+      e.preventDefault();
+      document.querySelector(`[data-rapid-fill-check="${CSS.escape(qid)}"]`)?.click();
+      return;
+    }
+  }
+
+  if (isTyping) return;
+
+  // Flashcards View Shortcuts
+  if (AppState.currentView === 'flashcards') {
+    const F = AppState.flashcards;
+    if (F.cards.length === 0) return;
+
+    if (e.code === 'Space') {
+      e.preventDefault();
+      F.flipped = !F.flipped;
+      SoundEngine.playTap();
+      renderFlashcardsView();
+    } else if (e.key === 'ArrowRight' && F.index + 1 < F.cards.length) {
+      e.preventDefault();
+      F.index++;
+      F.flipped = false;
+      SoundEngine.playTap();
+      renderFlashcardsView();
+    } else if (e.key === 'ArrowLeft' && F.index > 0) {
+      e.preventDefault();
+      F.index--;
+      F.flipped = false;
+      SoundEngine.playTap();
+      renderFlashcardsView();
+    }
+  }
+}
+
+/* ==========================================================================
+   16. FILE IMPORTS & SERVICE WORKER REGISTRATION
+   ========================================================================== */
+
+function wireFileImports() {
+  const progInput = document.getElementById('fileImportProgress');
+  if (progInput) {
+    progInput.addEventListener('change', (e) => {
+      const file = e.target.files?.[0];
+      progInput.value = '';
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const res = Storage.importJSON(String(reader.result || ''));
+        if (res.ok) {
+          applySettingsToDom();
+          syncGlobalStats();
+          renderProfileView();
+          SoundEngine.playFanfare();
+          showToast('¡Progreso importado correctamente!', 'success', '🎉');
+        } else {
+          SoundEngine.playWrong();
+          showToast(res.error || 'Archivo inválido.', 'error', '❌');
+        }
+      };
+      reader.readAsText(file);
+    });
+  }
+
+  const packInput = document.getElementById('fileImportPack');
+  if (packInput) {
+    packInput.addEventListener('change', (e) => {
+      const file = e.target.files?.[0];
+      packInput.value = '';
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(String(reader.result || ''));
+          const check = validateCustomPack(parsed);
+          if (!check.valid) {
+            SoundEngine.playWrong();
+            openModal({
+              title: '❌ Errores en el pack JSON',
+              bodyHtml: `<ul style="padding-left:18px;color:var(--red-text);">${check.errors
+                .map((err) => `<li>${escapeHtml(err)}</li>`)
+                .join('')}</ul>`,
+              actions: [{ label: 'Entendido', cls: 'btn-surface' }],
+            });
+            return;
+          }
+          Storage.addCustomPack(check.pack);
+          SoundEngine.playFanfare();
+          showToast(`Pack "${check.pack.title}" agregado a tu Ruta`, 'gold', '📦');
+          if (AppState.currentView === 'path') renderPathView();
+          else if (AppState.currentView === 'profile') renderProfileView();
+          syncGlobalStats();
+        } catch (err) {
+          SoundEngine.playWrong();
+          showToast(`JSON inválido: ${err.message}`, 'error', '❌');
+        }
+      };
+      reader.readAsText(file);
+    });
+  }
+}
+
+function registerServiceWorker() {
+  if (!('serviceWorker' in navigator)) return;
+
+  const showSwBanner = (worker) => {
+    AppState.swWaiting = worker;
+    const toast = document.getElementById('swUpdateToast');
+    if (toast) toast.classList.remove('hidden');
+  };
+
+  navigator.serviceWorker
+    .register('./service-worker.js')
+    .then((reg) => {
+      if (reg.waiting) {
+        showSwBanner(reg.waiting);
+      }
+      reg.addEventListener('updatefound', () => {
+        const newWorker = reg.installing;
+        if (!newWorker) return;
+        newWorker.addEventListener('statechange', () => {
+          if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
+            showSwBanner(newWorker);
+          }
+        });
+      });
+    })
+    .catch(() => {
+      // Service worker registration skipped on unsupported origins (e.g., file://)
+    });
+
+  let refreshing = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (refreshing) return;
+    refreshing = true;
+    window.location.reload();
+  });
+
+  document.getElementById('btnSwUpdate')?.addEventListener('click', () => {
+    if (AppState.swWaiting) {
+      AppState.swWaiting.postMessage({ type: 'SKIP_WAITING' });
+    }
+  });
+
+  document.getElementById('btnSwDismiss')?.addEventListener('click', () => {
+    document.getElementById('swUpdateToast')?.classList.add('hidden');
+  });
+}
+
+/* ==========================================================================
+   17. BOOTSTRAP
+   ========================================================================== */
+
+function bootstrap() {
+  // Hydrate brand mascots
+  const deskMascot = document.getElementById('brandMascotDesktop');
+  const mobMascot = document.getElementById('brandMascotMobile');
+  if (deskMascot) deskMascot.innerHTML = renderPueBot('happy', 40);
+  if (mobMascot) mobMascot.innerHTML = renderPueBot('happy', 32);
+
+  // Wire global chrome toggle buttons
+  document.getElementById('btnThemeDesktop')?.addEventListener('click', toggleTheme);
+  document.getElementById('btnThemeMobile')?.addEventListener('click', toggleTheme);
+  document.getElementById('btnSoundDesktop')?.addEventListener('click', toggleSound);
+  document.getElementById('btnSoundMobile')?.addEventListener('click', toggleSound);
+  document.getElementById('btnHeartsDesktop')?.addEventListener('click', toggleHeartsMode);
+  document.getElementById('btnHeartsMobile')?.addEventListener('click', toggleHeartsMode);
+  document.getElementById('btnStrictDesktop')?.addEventListener('click', toggleStrictWrittenMode);
+
+  // Delegated click, input & keyboard handlers
+  document.addEventListener('click', handleGlobalClick);
+  document.addEventListener('input', (e) => {
+    const qid = e.target?.dataset?.rapidFillInput;
+    if (qid) {
+      AppState.rapid.fillDrafts[qid] = e.target.value;
+    }
+  });
+  document.addEventListener('keydown', handleKeyboardShortcuts);
+
+  // File imports & SW
+  wireFileImports();
+  registerServiceWorker();
+
+  // Apply saved theme/sound/hearts
+  applySettingsToDom();
+
+  // Parse PWA URL deep-link (?mode=exam|mistakes|flashcards|rapid|cheatsheet|profile)
+  const params = new URLSearchParams(window.location.search);
+  const deepMode = params.get('mode');
+  const allowedDeepModes = new Set([
+    'path',
+    'rapid',
+    'exam',
+    'mistakes',
+    'flashcards',
+    'cheatsheet',
+    'profile',
+  ]);
+  const initialView = deepMode && allowedDeepModes.has(deepMode) ? deepMode : 'path';
+
+  navigateTo(initialView, { skipSound: true });
+}
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', bootstrap);
+} else {
+  bootstrap();
+}
