@@ -482,19 +482,36 @@ function applySettingsToDom() {
   setTxt('soundLabelDesktop', settings.sound ? 'Sonido ON' : 'Silencio');
   setTxt('btnSoundMobile', soundIcon);
 
+  const btnThemeDesktop = document.getElementById('btnThemeDesktop');
+  if (btnThemeDesktop) btnThemeDesktop.title = themeLabel;
+  const btnSoundDesktop = document.getElementById('btnSoundDesktop');
+  if (btnSoundDesktop) btnSoundDesktop.title = settings.sound ? 'Sonido activado (clic para silenciar)' : 'Silenciado (clic para activar)';
+
   const heartsTxt = settings.heartsMode ? 'Vidas: 5 (Desafío)' : 'Vidas: ∞ (Práctica)';
   setTxt('heartsLabelDesktop', heartsTxt);
   setTxt('mobHearts', settings.heartsMode ? '5' : '∞');
 
   const btnHeartsDesktop = document.getElementById('btnHeartsDesktop');
-  if (btnHeartsDesktop) btnHeartsDesktop.classList.toggle('active-mode', settings.heartsMode);
+  if (btnHeartsDesktop) {
+    btnHeartsDesktop.classList.toggle('active-mode', settings.heartsMode);
+    btnHeartsDesktop.title = heartsTxt;
+  }
   const btnHeartsMobile = document.getElementById('btnHeartsMobile');
   if (btnHeartsMobile) btnHeartsMobile.classList.toggle('active-mode', settings.heartsMode);
 
-  const strictTxt = settings.strictWritten ? 'Escrito: Sin fichas' : 'Escrito: Fichas ON';
+  const strictTxt = settings.strictWritten ? 'Modo Escrito: Sin fichas (ON)' : 'Modo Escrito: Fichas visibles (OFF)';
   setTxt('strictLabelDesktop', strictTxt);
   const btnStrictDesktop = document.getElementById('btnStrictDesktop');
-  if (btnStrictDesktop) btnStrictDesktop.classList.toggle('active-strict', settings.strictWritten);
+  if (btnStrictDesktop) {
+    btnStrictDesktop.classList.toggle('active-strict', settings.strictWritten);
+    btnStrictDesktop.title = strictTxt;
+  }
+
+  // Keep Courses Hub topbar icons in sync if open
+  const hubTheme = document.getElementById('btnThemeHub');
+  if (hubTheme) hubTheme.textContent = themeIcon;
+  const hubSound = document.getElementById('btnSoundHub');
+  if (hubSound) hubSound.textContent = soundIcon;
 }
 
 function syncCourseChrome() {
@@ -790,6 +807,7 @@ function navigateTo(viewName, { skipSound = false } = {}) {
   const shell = document.getElementById('appShell');
   if (shell) {
     shell.classList.toggle('in-lesson', viewName === 'lesson' || viewName === 'results');
+    shell.classList.toggle('in-courses', viewName === 'courses');
   }
 
   document.querySelectorAll('[data-nav]').forEach((btn) => {
@@ -946,15 +964,43 @@ function renderCoursesView() {
     </article>
   `;
 
-  container.innerHTML = `
-    <div class="view-header">
-      <h1 class="view-title">📚 Mis Cursos</h1>
-      <p class="view-subtitle">Elige tu curso activo o agrega nuevas materias. Tu progreso, XP y racha se guardan por separado para cada pregunta.</p>
-    </div>
+  const state = Storage.getState();
+  const settings = state.settings;
+  const themeIcon = settings.theme === 'dark' ? '☀️' : '🌙';
+  const soundIcon = settings.sound ? '🔊' : '🔇';
 
-    <div class="courses-grid">
-      ${courseCardsHtml}
-      ${addCourseCardHtml}
+  container.innerHTML = `
+    <header class="courses-hub-topbar">
+      <div class="courses-hub-topbar-inner">
+        <div class="courses-hub-brand">
+          ${renderPueBot('happy', 40)}
+          <div class="brand-text">
+            <span class="brand-name">EstudiaPue</span>
+            <span class="brand-sub">Tu plataforma de estudio</span>
+          </div>
+        </div>
+        <div class="courses-hub-actions">
+          <span class="hub-stat-pill" title="Racha diaria">🔥 ${state.streak || 0}</span>
+          <span class="hub-stat-pill" title="XP Total">⚡ ${state.xp || 0} XP</span>
+          <button type="button" class="hub-icon-btn" id="btnSoundHub" data-toggle-sound title="Alternar sonido" aria-label="Alternar sonido">${soundIcon}</button>
+          <button type="button" class="hub-icon-btn" id="btnThemeHub" data-toggle-theme title="Cambiar tema claro/oscuro" aria-label="Cambiar tema">${themeIcon}</button>
+        </div>
+      </div>
+    </header>
+
+    <div class="courses-hub-body">
+      <div class="courses-hub-hero">
+        ${renderPueBot('happy', 74)}
+        <div>
+          <h1 class="courses-hub-hero-title">¡Hola! ¿Qué curso estudiamos hoy?</h1>
+          <p class="courses-hub-hero-sub">Selecciona un curso para abrir su ruta de estudio, exámenes escritos de teoría, simulacros cronometrados, flashcards 3D y guía rápida.</p>
+        </div>
+      </div>
+
+      <div class="courses-grid">
+        ${courseCardsHtml}
+        ${addCourseCardHtml}
+      </div>
     </div>
   `;
 }
@@ -4051,7 +4097,17 @@ function handleGlobalClick(e) {
     return;
   }
 
-  // 3. Hearts & Strict Written toggles inside right rail
+  // 3. Global preference toggles (Courses Hub & right rail)
+  if (target.closest('[data-toggle-theme]')) {
+    toggleTheme();
+    return;
+  }
+
+  if (target.closest('[data-toggle-sound]')) {
+    toggleSound();
+    return;
+  }
+
   if (target.closest('[data-toggle-hearts]')) {
     toggleHeartsMode();
     return;
@@ -5219,7 +5275,7 @@ function bootstrap() {
     'cheatsheet',
     'profile',
   ]);
-  const initialView = deepMode && allowedDeepModes.has(deepMode) ? deepMode : 'path';
+  const initialView = deepMode && allowedDeepModes.has(deepMode) ? deepMode : 'courses';
 
   navigateTo(initialView, { skipSound: true });
 }

@@ -44,7 +44,7 @@
   <div id="appShell" class="app-shell">
     <!-- ==================== LEFT NAVIGATION RAIL (DESKTOP) ==================== -->
     <aside class="nav-rail" aria-label="Navegación principal">
-      <button type="button" class="brand-btn" data-nav="path" aria-label="Ir al inicio EstudiaPue">
+      <button type="button" class="brand-btn" data-nav="courses" aria-label="Volver a Mis Cursos">
         <span class="brand-mascot" id="brandMascotDesktop"></span>
         <span class="brand-text">
           <span class="brand-name">EstudiaPue</span>
@@ -52,17 +52,13 @@
         </span>
       </button>
 
-      <button type="button" class="course-switcher-pill" id="desktopCoursePill" data-nav="courses" title="Cambiar o agregar curso">
+      <button type="button" class="course-switcher-pill" id="desktopCoursePill" data-nav="courses" title="Volver a Mis Cursos o cambiar materia">
+        <span class="course-switcher-back" aria-hidden="true">←</span>
         <span class="course-switcher-icon" id="desktopCourseIcon" aria-hidden="true">🤖</span>
         <span class="course-switcher-text" id="desktopCourseName">Inteligencia Artificial</span>
-        <span class="course-switcher-chevron" aria-hidden="true">▾</span>
       </button>
 
       <nav class="rail-nav">
-        <button type="button" class="nav-item" data-nav="courses">
-          <span class="nav-icon" aria-hidden="true">📚</span>
-          <span class="nav-label">Cursos</span>
-        </button>
         <button type="button" class="nav-item active" data-nav="path">
           <span class="nav-icon" aria-hidden="true">🗺️</span>
           <span class="nav-label">Ruta</span>
@@ -90,26 +86,22 @@
         </button>
         <button type="button" class="nav-item" data-nav="profile">
           <span class="nav-icon" aria-hidden="true">🏆</span>
-          <span class="nav-label">Perfil &amp; Logros</span>
+          <span class="nav-label">Perfil</span>
         </button>
       </nav>
 
-      <div class="rail-footer">
-        <button type="button" class="rail-util-btn" id="btnThemeDesktop" title="Cambiar tema claro/oscuro">
+      <div class="rail-footer" aria-label="Preferencias rápidas">
+        <button type="button" class="rail-util-icon-btn" id="btnThemeDesktop" title="Cambiar tema claro/oscuro" aria-label="Cambiar tema">
           <span class="util-icon" id="themeIconDesktop">🌙</span>
-          <span class="util-label" id="themeLabelDesktop">Modo oscuro</span>
         </button>
-        <button type="button" class="rail-util-btn" id="btnSoundDesktop" title="Activar o silenciar sonidos">
+        <button type="button" class="rail-util-icon-btn" id="btnSoundDesktop" title="Activar o silenciar sonidos" aria-label="Alternar sonido">
           <span class="util-icon" id="soundIconDesktop">🔊</span>
-          <span class="util-label" id="soundLabelDesktop">Sonido ON</span>
         </button>
-        <button type="button" class="rail-util-btn" id="btnHeartsDesktop" title="Alternar modo desafío con 5 vidas">
+        <button type="button" class="rail-util-icon-btn" id="btnHeartsDesktop" title="Alternar modo desafío con 5 vidas" aria-label="Alternar modo vidas">
           <span class="util-icon" id="heartsIconDesktop">❤️</span>
-          <span class="util-label" id="heartsLabelDesktop">Vidas: ∞</span>
         </button>
-        <button type="button" class="rail-util-btn" id="btnStrictDesktop" title="Alternar Modo Escrito estricto (oculta banco de palabras en completar)">
+        <button type="button" class="rail-util-icon-btn" id="btnStrictDesktop" title="Modo Escrito estricto (ocultar fichas en completar)" aria-label="Alternar modo escrito estricto">
           <span class="util-icon" id="strictIconDesktop">✍️</span>
-          <span class="util-label" id="strictLabelDesktop">Escrito: Fichas ON</span>
         </button>
       </div>
     </aside>
@@ -155,8 +147,8 @@
 
     <!-- ==================== MAIN ARENA ==================== -->
     <main id="mainArena" class="main-arena">
-      <section id="view-courses" class="view" aria-label="Mis Cursos"></section>
-      <section id="view-path" class="view active" aria-label="Ruta de Aprendizaje"></section>
+      <section id="view-courses" class="view active" aria-label="Mis Cursos"></section>
+      <section id="view-path" class="view" aria-label="Ruta de Aprendizaje"></section>
       <section id="view-lesson" class="view" aria-label="Lección Gamificada"></section>
       <section id="view-results" class="view" aria-label="Resultados de la sesión"></section>
       <section id="view-rapid" class="view" aria-label="Modo Rápido"></section>
