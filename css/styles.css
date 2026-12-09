@@ -331,10 +331,14 @@ textarea:focus-visible {
 /* ==================== LEFT NAVIGATION RAIL ==================== */
 .nav-rail {
   position: sticky;
-  top: 0;
-  height: 100dvh;
+  top: 16px;
+  height: calc(100dvh - 32px);
+  margin: 16px 0 16px 16px;
   background: var(--surface);
-  border-right: 2px solid var(--border);
+  border: 2px solid var(--border);
+  border-bottom-width: 4px;
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-sm);
   padding: 14px 12px 12px;
   display: flex;
   flex-direction: column;
