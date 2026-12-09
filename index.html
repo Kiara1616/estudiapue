@@ -48,11 +48,21 @@
         <span class="brand-mascot" id="brandMascotDesktop"></span>
         <span class="brand-text">
           <span class="brand-name">EstudiaPue</span>
-          <span class="brand-sub">IA · Unidad III</span>
+          <span class="brand-sub" id="brandCourseSub">IA · Unidad III</span>
         </span>
       </button>
 
+      <button type="button" class="course-switcher-pill" id="desktopCoursePill" data-nav="courses" title="Cambiar o agregar curso">
+        <span class="course-switcher-icon" id="desktopCourseIcon" aria-hidden="true">🤖</span>
+        <span class="course-switcher-text" id="desktopCourseName">Inteligencia Artificial</span>
+        <span class="course-switcher-chevron" aria-hidden="true">▾</span>
+      </button>
+
       <nav class="rail-nav">
+        <button type="button" class="nav-item" data-nav="courses">
+          <span class="nav-icon" aria-hidden="true">📚</span>
+          <span class="nav-label">Cursos</span>
+        </button>
         <button type="button" class="nav-item active" data-nav="path">
           <span class="nav-icon" aria-hidden="true">🗺️</span>
           <span class="nav-label">Ruta</span>
@@ -106,10 +116,17 @@
 
     <!-- ==================== MOBILE STICKY TOPBAR ==================== -->
     <header class="mobile-topbar">
-      <button type="button" class="mobile-brand" data-nav="path" aria-label="Inicio EstudiaPue">
-        <span class="mobile-brand-icon" id="brandMascotMobile"></span>
-        <span class="mobile-brand-name">EstudiaPue</span>
-      </button>
+      <div class="mobile-brand-group">
+        <button type="button" class="mobile-brand" data-nav="path" aria-label="Inicio EstudiaPue">
+          <span class="mobile-brand-icon" id="brandMascotMobile"></span>
+          <span class="mobile-brand-name">EstudiaPue</span>
+        </button>
+        <button type="button" class="mobile-course-pill" id="mobileCoursePill" data-nav="courses" title="Mis Cursos — cambiar curso" aria-label="Cambiar de curso">
+          <span id="mobileCourseIcon" aria-hidden="true">🤖</span>
+          <span class="mobile-course-label" id="mobileCourseName">IA · U3</span>
+          <span aria-hidden="true">▾</span>
+        </button>
+      </div>
 
       <div class="mobile-pills">
         <span class="stat-pill pill-streak" title="Racha diaria">
@@ -138,6 +155,7 @@
 
     <!-- ==================== MAIN ARENA ==================== -->
     <main id="mainArena" class="main-arena">
+      <section id="view-courses" class="view" aria-label="Mis Cursos"></section>
       <section id="view-path" class="view active" aria-label="Ruta de Aprendizaje"></section>
       <section id="view-lesson" class="view" aria-label="Lección Gamificada"></section>
       <section id="view-results" class="view" aria-label="Resultados de la sesión"></section>

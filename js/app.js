@@ -7,12 +7,19 @@ import { Storage, RANKS, ACHIEVEMENTS } from './storage.js';
 import { SoundEngine } from './sound.js';
 import { escapeHtml, highlightPython, formatPromptText } from './highlighter.js';
 import {
+  DEFAULT_COURSE_ID,
+  IMPORTED_COURSE_ID,
+  getAllCourses,
+  getCourseById,
+  getLabsForCourse,
   getAllLabs,
   getLabById,
   getAllQuestions,
   getQuestionsBySection,
   getAllFlashcards,
   getAllCheatsheet,
+  getCourseStats,
+  getFillSubtype,
   checkFillAnswer,
   validateCustomPack,
 } from './data/index.js';
@@ -37,16 +44,48 @@ function getFillAccepted(q) {
   return [];
 }
 
-function getQuestionTypeLabel(type) {
+function getQuestionTypeLabel(qOrType) {
+  const isObj = qOrType && typeof qOrType === 'object';
+  const type = isObj ? qOrType.type : qOrType;
+  if (type === 'fill') {
+    const subtype = isObj ? getFillSubtype(qOrType) : 'theory';
+    return subtype === 'theory' ? '✍️ Completar Teoría' : '💻 Completar Código';
+  }
   const map = {
     mcq: 'Opción múltiple',
     code: 'Análisis de código',
     tf: 'Verdadero / Falso',
-    fill: 'Completar código',
     order: 'Ordenar pasos',
     match: 'Emparejar',
   };
   return map[type] || 'Pregunta';
+}
+
+function getQuestionTypeChipClass(q) {
+  if (!q || q.type !== 'fill') return '';
+  return getFillSubtype(q) === 'theory' ? 'chip-fill-theory' : 'chip-fill-code';
+}
+
+function getCurrentCourse() {
+  const courses = getAllCourses();
+  const savedId = Storage.getActiveCourseId();
+  return courses.find((c) => c.id === savedId) || courses[0] || null;
+}
+
+function getActiveCourseId() {
+  return getCurrentCourse()?.id || DEFAULT_COURSE_ID;
+}
+
+function getActiveCourseMistakeIds() {
+  const courseId = getActiveCourseId();
+  const validIds = new Set(getAllQuestions('all', courseId).map((q) => q.id));
+  return Storage.getMistakeIds().filter((id) => validIds.has(id));
+}
+
+function getResolvedExamFormat(courseId = getActiveCourseId()) {
+  if (AppState.exam.format) return AppState.exam.format;
+  const theoryCount = getExamQuestionPool('all', 'written-theory', courseId).length;
+  return theoryCount > 0 ? 'written-theory' : 'mixed';
 }
 
 function getDifficultyLabel(diff) {
@@ -378,7 +417,7 @@ const AppState = {
 
   exam: {
     phase: 'config', // 'config' | 'active' | 'report'
-    format: 'mixed', // 'mixed' | 'written'
+    format: null, // null -> auto ('written-theory' if available else 'mixed'); or 'written-theory' | 'written-code' | 'mixed'
     scope: 'all',
     length: 15,
     minutes: 15,
@@ -458,9 +497,65 @@ function applySettingsToDom() {
   if (btnStrictDesktop) btnStrictDesktop.classList.toggle('active-strict', settings.strictWritten);
 }
 
+function syncCourseChrome() {
+  const course = getCurrentCourse();
+  if (!course) return;
+
+  const shortLabel = course.shortLabel || course.subtitle || course.title;
+  const subEl = document.getElementById('brandCourseSub');
+  if (subEl) subEl.textContent = shortLabel;
+
+  const deskIcon = document.getElementById('desktopCourseIcon');
+  const deskName = document.getElementById('desktopCourseName');
+  if (deskIcon) deskIcon.textContent = course.icon || '📚';
+  if (deskName) deskName.textContent = course.title;
+
+  const mobIcon = document.getElementById('mobileCourseIcon');
+  const mobName = document.getElementById('mobileCourseName');
+  if (mobIcon) mobIcon.textContent = course.icon || '📚';
+  if (mobName) mobName.textContent = shortLabel.length > 14 ? `${shortLabel.slice(0, 13)}…` : shortLabel;
+
+  document.title = `EstudiaPue — ${course.title}`;
+}
+
+function selectCourse(courseId, { goToPath = true, silent = false } = {}) {
+  const target = getCourseById(courseId) || getAllCourses()[0];
+  if (!target) return;
+
+  Storage.setActiveCourseId(target.id);
+  AppState.pathScope = 'all';
+  AppState.rapid.lab = 'all';
+  AppState.exam.scope = 'all';
+  AppState.exam.format = null;
+  if (AppState.exam.phase === 'active') {
+    stopExamTimer();
+    AppState.exam.phase = 'config';
+  } else if (AppState.exam.phase === 'report') {
+    AppState.exam.phase = 'config';
+    AppState.exam.report = null;
+  }
+  AppState.flashcards.lab = 'all';
+  AppState.flashcards.cards = [];
+  AppState.flashcards.index = 0;
+  AppState.flashcards.flipped = false;
+  AppState.cheatsheet.lab = 'all';
+
+  syncCourseChrome();
+  syncGlobalStats();
+
+  if (!silent) {
+    showToast(`Curso activo: ${target.title}`, 'success', target.icon || '📚');
+  }
+  if (goToPath) {
+    navigateTo('path');
+  }
+}
+
 function syncGlobalStats() {
   const state = Storage.getState();
-  const mistakesCount = Storage.getMistakeIds().length;
+  const mistakesCount = getActiveCourseMistakeIds().length;
+
+  syncCourseChrome();
 
   const mobStreak = document.getElementById('mobStreak');
   const mobXp = document.getElementById('mobXp');
@@ -484,7 +579,9 @@ function renderSidebarStats() {
   const state = Storage.getState();
   const settings = state.settings;
   const rankProg = Storage.getNextRankProgress();
-  const mistakesCount = Storage.getMistakeIds().length;
+  const courseId = getActiveCourseId();
+  const mistakesCount = getActiveCourseMistakeIds().length;
+  const courseStats = getCourseStats(courseId);
 
   const dailyGoal = settings.dailyGoal || 100;
   const dailyXp = state.dailyXp || 0;
@@ -593,7 +690,7 @@ function renderSidebarStats() {
       <div class="rail-card-title"><span>⚡ Accesos Rápidos</span></div>
       <div style="display:flex;flex-direction:column;gap:8px;">
         <button type="button" class="btn btn-purple btn-sm btn-block" data-quick-action="written-drill">
-          ✍️ Examen Escrito (Completar)
+          ✍️ Examen Escrito (Teoría)${courseStats.theoryFillCount > 0 ? ` <span class="btn-count-pill">${courseStats.theoryFillCount}</span>` : ''}
         </button>
         <button type="button" class="btn btn-green btn-sm btn-block" data-quick-action="random-20">
           🎲 Práctica Aleatoria (20)
@@ -665,6 +762,7 @@ function toggleStrictWrittenMode() {
    ========================================================================== */
 
 const VALID_VIEWS = new Set([
+  'courses',
   'path',
   'lesson',
   'results',
@@ -704,6 +802,9 @@ function navigateTo(viewName, { skipSound = false } = {}) {
   if (!skipSound) SoundEngine.playTap();
 
   switch (viewName) {
+    case 'courses':
+      renderCoursesView();
+      break;
     case 'path':
       renderPathView();
       break;
@@ -738,15 +839,137 @@ function navigateTo(viewName, { skipSound = false } = {}) {
 }
 
 /* ==========================================================================
+   6A. VIEW 0 — MIS CURSOS (MULTI-COURSE REGISTRY)
+   ========================================================================== */
+
+function renderCoursesView() {
+  const container = document.getElementById('view-courses');
+  if (!container) return;
+
+  const courses = getAllCourses();
+  const activeCourseId = getActiveCourseId();
+
+  const courseCardsHtml = courses
+    .map((course) => {
+      const isActive = course.id === activeCourseId;
+      const stats = getCourseStats(course.id);
+      const prog = Storage.getCourseProgress(course);
+      const cColor = course.color || '#58cc02';
+      const cDark = course.colorDark || darkenHex(cColor, 34);
+      const canRemove = Boolean(course.isCustom && !course.isVirtualImported);
+
+      return `
+        <article class="course-card ${isActive ? 'is-active' : ''}" style="--course-color:${cColor};--course-dark:${cDark};">
+          <div class="course-card-head">
+            <span class="course-icon-bubble" aria-hidden="true">${escapeHtml(course.icon || '📚')}</span>
+            <div class="course-badges">
+              ${isActive ? `<span class="course-active-badge">✓ Activo</span>` : ''}
+              ${course.tag ? `<span class="course-tag-badge">${escapeHtml(course.tag)}</span>` : ''}
+            </div>
+          </div>
+
+          <div>
+            <h2 class="course-card-title">${escapeHtml(course.title)}</h2>
+            ${course.subtitle ? `<p class="course-card-sub">${escapeHtml(course.subtitle)}</p>` : ''}
+          </div>
+
+          <div class="course-stats-row">
+            <span class="course-stat-pill">📘 ${stats.labCount} ${stats.labCount === 1 ? 'Unidad' : 'Labs'}</span>
+            <span class="course-stat-pill">❓ ${stats.totalQuestions} preg.</span>
+            <span class="course-stat-pill pill-theory">✍️ ${stats.theoryFillCount} teoría</span>
+            ${stats.codeFillCount > 0 ? `<span class="course-stat-pill">💻 ${stats.codeFillCount} código</span>` : ''}
+            ${stats.flashcardCount > 0 ? `<span class="course-stat-pill">🃏 ${stats.flashcardCount} cartas</span>` : ''}
+          </div>
+
+          <div>
+            <div class="course-progress-meta">
+              <span>Dominio del curso</span>
+              <span>${prog.mastered}/${prog.total} (${prog.percent}%)</span>
+            </div>
+            <div class="progress-track">
+              <div class="progress-fill" style="width:${prog.percent}%;background:${cColor};"></div>
+            </div>
+          </div>
+
+          <div class="course-card-footer">
+            <button
+              type="button"
+              class="btn ${isActive ? 'btn-green' : 'btn-blue'} btn-block"
+              data-select-course="${escapeHtml(course.id)}"
+            >
+              ${isActive ? 'Continuar curso →' : 'Abrir curso →'}
+            </button>
+            ${
+              canRemove
+                ? `<button type="button" class="btn btn-surface btn-sm" style="color:var(--red-text);" data-remove-course="${escapeHtml(course.id)}" title="Eliminar curso importado" aria-label="Eliminar curso ${escapeHtml(course.title)}">🗑️</button>`
+                : ''
+            }
+          </div>
+        </article>
+      `;
+    })
+    .join('');
+
+  const addCourseCardHtml = `
+    <article class="course-add-card">
+      <div class="course-add-header">
+        <span class="course-add-icon" aria-hidden="true">+</span>
+        <div>
+          <h2 class="course-card-title">Agregar nuevo curso</h2>
+          <p class="course-card-sub">Agrega Sistemas Operativos, Base de Datos, Redes o cualquier materia en minutos.</p>
+        </div>
+      </div>
+
+      <ol class="course-add-ways">
+        <li class="course-add-way">
+          <span class="course-way-num">1</span>
+          <div>
+            <strong>Al instante con JSON:</strong> descarga la plantilla de curso, llena tus unidades/preguntas y súbela aquí (se guarda en tu navegador).
+          </div>
+        </li>
+        <li class="course-add-way">
+          <span class="course-way-num">2</span>
+          <div>
+            <strong>Curso fijo en el proyecto:</strong> crea un módulo en <code class="inline-code">js/data/mi-curso.js</code> y regístralo en <code class="inline-code">BUILT_IN_COURSES</code> dentro de <code class="inline-code">js/data/index.js</code>.
+          </div>
+        </li>
+      </ol>
+
+      <div class="course-add-actions">
+        <button type="button" class="btn btn-surface btn-sm" style="flex:1;" data-download-course-template>
+          📥 Descargar plantilla de Curso JSON
+        </button>
+        <button type="button" class="btn btn-green btn-sm" style="flex:1;" data-import-course-json>
+          📤 Importar Curso JSON
+        </button>
+      </div>
+    </article>
+  `;
+
+  container.innerHTML = `
+    <div class="view-header">
+      <h1 class="view-title">📚 Mis Cursos</h1>
+      <p class="view-subtitle">Elige tu curso activo o agrega nuevas materias. Tu progreso, XP y racha se guardan por separado para cada pregunta.</p>
+    </div>
+
+    <div class="courses-grid">
+      ${courseCardsHtml}
+      ${addCourseCardHtml}
+    </div>
+  `;
+}
+
+/* ==========================================================================
    6. VIEW 1 — RUTA DE APRENDIZAJE (DUOLINGO SKILL PATH)
    ========================================================================== */
 
 function findNextRecommendedSection() {
-  const labs = getAllLabs();
+  const courseId = getActiveCourseId();
+  const labs = getLabsForCourse(courseId);
   for (const lab of labs) {
     const sections = Array.isArray(lab.sections) ? lab.sections : [];
     for (const sec of sections) {
-      const qs = getQuestionsBySection(lab.id, sec.id);
+      const qs = getQuestionsBySection(lab.id, sec.id, courseId);
       if (qs.length === 0) continue;
       const mastery = Storage.getSectionMastery(qs);
       if (mastery.percent < 100) {
@@ -760,8 +983,8 @@ function findNextRecommendedSection() {
     ? {
         lab: firstLab,
         section: firstSec,
-        questions: getQuestionsBySection(firstLab.id, firstSec.id),
-        mastery: Storage.getSectionMastery(getQuestionsBySection(firstLab.id, firstSec.id)),
+        questions: getQuestionsBySection(firstLab.id, firstSec.id, courseId),
+        mastery: Storage.getSectionMastery(getQuestionsBySection(firstLab.id, firstSec.id, courseId)),
       }
     : null;
 }
@@ -770,25 +993,35 @@ function renderPathView() {
   const container = document.getElementById('view-path');
   if (!container) return;
 
-  const labs = getAllLabs();
+  const course = getCurrentCourse();
+  const courseId = course?.id || DEFAULT_COURSE_ID;
+  const courseLabel = course?.shortLabel || course?.title || 'Curso';
+  const labs = getLabsForCourse(courseId);
+
+  if (AppState.pathScope !== 'all' && !labs.some((l) => l.id === AppState.pathScope)) {
+    AppState.pathScope = 'all';
+  }
+
   const visibleLabs =
     AppState.pathScope === 'all'
       ? labs
       : labs.filter((l) => l.id === AppState.pathScope);
 
-  const mistakesCount = Storage.getMistakeIds().length;
+  const mistakesCount = getActiveCourseMistakeIds().length;
   const nextRec = findNextRecommendedSection();
-  const totalQuestions = getAllQuestions('all').length;
-  const scopeFillCount = getAllQuestions(AppState.pathScope).filter((q) => q.type === 'fill').length;
+  const totalQuestions = getAllQuestions('all', courseId).length;
+  const scopeTheoryFillCount = getAllQuestions(AppState.pathScope, courseId).filter(
+    (q) => q.type === 'fill' && getFillSubtype(q) === 'theory'
+  ).length;
 
   const filterPillsHtml = `
     <div class="filter-bar" role="tablist" aria-label="Filtrar por laboratorio">
       <button type="button" class="filter-pill ${AppState.pathScope === 'all' ? 'active' : ''}" data-path-scope="all">
-        🌟 Todos los Labs · Unidad III (${totalQuestions})
+        🌟 Todo ${escapeHtml(courseLabel)} (${totalQuestions})
       </button>
       ${labs
         .map((lab) => {
-          const cnt = getAllQuestions(lab.id).length;
+          const cnt = getAllQuestions(lab.id, courseId).length;
           return `
             <button type="button" class="filter-pill ${AppState.pathScope === lab.id ? 'active' : ''}" data-path-scope="${escapeHtml(lab.id)}">
               ${escapeHtml(lab.icon || '📘')} ${escapeHtml(lab.shortTitle || lab.title)} (${cnt})
@@ -810,14 +1043,14 @@ function renderPathView() {
           ${
             nextRec
               ? `¡A darle con todo! Siguiente: ${escapeHtml(nextRec.section.title)}`
-              : '¡Bienvenido a EstudiaPue · IA Unidad III!'
+              : `¡Bienvenido a ${escapeHtml(course?.title || 'EstudiaPue')}!`
           }
         </h1>
         <p class="hero-sub">
           ${
             nextRec
               ? `${escapeHtml(nextRec.lab.shortTitle)} · ${nextRec.mastery.mastered}/${nextRec.mastery.total} preguntas dominadas en esta lección.`
-              : 'Domina Prompting, LCEL, Chatbots y Agentes con práctica gamificada.'
+              : escapeHtml(course?.subtitle || 'Domina cada tema con práctica gamificada.')
           }
         </p>
         <div class="hero-actions">
@@ -828,8 +1061,8 @@ function renderPathView() {
                  </button>`
               : ''
           }
-          <button type="button" class="btn btn-purple" data-quick-action="written-drill" data-written-scope="${escapeHtml(AppState.pathScope)}" title="Practica solo preguntas escritas de completar sin fichas de ayuda (${scopeFillCount} disponibles)">
-            ✍️ Examen Escrito (Completar)${scopeFillCount > 0 ? ` <span class="btn-count-pill">${scopeFillCount}</span>` : ''}
+          <button type="button" class="btn btn-purple" data-quick-action="written-drill" data-written-scope="${escapeHtml(AppState.pathScope)}" title="Practica solo preguntas escritas de teoría (completar conceptos sin fichas: ${scopeTheoryFillCount} disponibles)">
+            ✍️ Examen Escrito (Teoría) <span class="btn-count-pill">${scopeTheoryFillCount}</span>
           </button>
           <button type="button" class="btn btn-blue" data-quick-action="random-20">
             🎲 Práctica Aleatoria (20)
@@ -852,12 +1085,18 @@ function renderPathView() {
       const unitColor = lab.color || '#58cc02';
       const unitDark = lab.colorDark || darkenHex(unitColor, 34);
       const prog = Storage.getLabProgress(lab);
-      const labFillCount = getAllQuestions(lab.id).filter((q) => q.type === 'fill').length;
+      const labQs = getAllQuestions(lab.id, courseId);
+      const labTheoryFillCount = labQs.filter(
+        (q) => q.type === 'fill' && getFillSubtype(q) === 'theory'
+      ).length;
+      const labCodeFillCount = labQs.filter(
+        (q) => q.type === 'fill' && getFillSubtype(q) === 'code'
+      ).length;
       const sections = Array.isArray(lab.sections) ? lab.sections : [];
 
       const nodesHtml = sections
         .map((sec, idx) => {
-          const qs = getQuestionsBySection(lab.id, sec.id);
+          const qs = getQuestionsBySection(lab.id, sec.id, courseId);
           const mastery = Storage.getSectionMastery(qs);
           const posClass = `pos-${idx % 7}`;
           const radius = 40;
@@ -951,11 +1190,15 @@ function renderPathView() {
                 ▶ Practicar todo el Lab
               </button>
               ${
-                labFillCount > 0
-                  ? `<button type="button" class="unit-practice-btn unit-written-btn" data-launch-lab-written="${escapeHtml(lab.id)}" title="Practicar las ${labFillCount} preguntas escritas de completar de este Lab sin fichas">
-                      ✍️ Escrito (${labFillCount})
+                labTheoryFillCount > 0
+                  ? `<button type="button" class="unit-practice-btn unit-written-btn" data-launch-lab-written="${escapeHtml(lab.id)}" title="Practicar las ${labTheoryFillCount} preguntas escritas de teoría de este Lab sin fichas">
+                      ✍️ Escrito Teoría (${labTheoryFillCount})
                     </button>`
-                  : ''
+                  : labCodeFillCount > 0
+                    ? `<button type="button" class="unit-practice-btn unit-written-btn" data-launch-lab-written-code="${escapeHtml(lab.id)}" title="Practicar las ${labCodeFillCount} preguntas escritas de código de este Lab sin fichas">
+                        💻 Escrito Código (${labCodeFillCount})
+                      </button>`
+                    : ''
               }
             </div>
           </div>
@@ -1124,17 +1367,19 @@ function renderLessonQuestionInput(q, rt) {
   }
 
   if (q.type === 'fill') {
-    const inputCls = rt.checked
-      ? rt.isCorrect
-        ? 'fill-input is-correct'
-        : 'fill-input is-wrong'
-      : 'fill-input';
+    const fillSubtype = getFillSubtype(q);
+    const isTheory = fillSubtype === 'theory';
+    const inputCls = `${isTheory ? 'fill-input is-theory' : 'fill-input'}${
+      rt.checked ? (rt.isCorrect ? ' is-correct' : ' is-wrong') : ''
+    }`;
     const wordBank = Array.isArray(q.wordBank) ? q.wordBank : [];
     const strictActive = Boolean(AppState.lesson?.strictWritten || Storage.getSettings().strictWritten);
     const showChips = wordBank.length > 0 && (!strictActive || rt.revealWordBank);
     const placeholder =
       strictActive && !rt.revealWordBank
-        ? 'Escribe la respuesta de memoria (como en tu examen escrito)...'
+        ? isTheory
+          ? 'Escribe el concepto de memoria (como en tu examen escrito)...'
+          : 'Escribe la sintaxis/código de memoria (sin fichas)...'
         : 'Escribe tu respuesta aquí o toca un chip...';
     return `
       <div class="fill-arena">
@@ -1142,7 +1387,7 @@ function renderLessonQuestionInput(q, rt) {
           strictActive
             ? `
           <div class="strict-written-bar">
-            <span class="strict-written-badge">✍️ Modo Escrito Estricto (sin fichas)</span>
+            <span class="strict-written-badge">${isTheory ? '✍️ Examen Escrito · Teoría (sin fichas)' : '💻 Examen Escrito · Código (sin fichas)'}</span>
             ${
               wordBank.length > 0 && !rt.checked
                 ? `<button type="button" class="strict-reveal-btn" data-lesson-toggle-bank>
@@ -1420,7 +1665,7 @@ function renderLessonView() {
       <div class="lesson-body">
         <div class="question-meta-row">
           <span class="meta-chip">${L.index + 1} / ${total}</span>
-          <span class="meta-chip">${escapeHtml(getQuestionTypeLabel(q.type))}</span>
+          <span class="meta-chip ${getQuestionTypeChipClass(q)}">${escapeHtml(getQuestionTypeLabel(q))}</span>
           <span class="meta-chip diff-${escapeHtml(q.difficulty || 'medium')}">${escapeHtml(getDifficultyLabel(q.difficulty))}</span>
           <span class="meta-chip">${escapeHtml(q.labShortTitle || '')}</span>
         </div>
@@ -1691,7 +1936,7 @@ function renderResultsView() {
     return;
   }
 
-  const mistakesCount = Storage.getMistakeIds().length;
+  const mistakesCount = getActiveCourseMistakeIds().length;
 
   const confettiHtml = Array.from({ length: 28 }, (_, i) => {
     const left = (i * 3.7) % 100;
@@ -1779,11 +2024,16 @@ function renderResultsView() {
 
 function getFilteredRapidQuestions() {
   const R = AppState.rapid;
-  let list = getAllQuestions(R.lab);
+  const courseId = getActiveCourseId();
+  let list = getAllQuestions(R.lab, courseId);
   if (R.difficulty !== 'all') {
     list = list.filter((q) => (q.difficulty || 'medium') === R.difficulty);
   }
-  if (R.type !== 'all') {
+  if (R.type === 'fill-theory') {
+    list = list.filter((q) => q.type === 'fill' && getFillSubtype(q) === 'theory');
+  } else if (R.type === 'fill-code') {
+    list = list.filter((q) => q.type === 'fill' && getFillSubtype(q) === 'code');
+  } else if (R.type !== 'all') {
     list = list.filter((q) => q.type === R.type);
   }
   if (R.search.trim()) {
@@ -1886,11 +2136,10 @@ function renderRapidQuestionBody(q, ans) {
 
   if (q.type === 'fill') {
     const val = locked ? (ans?.value || '') : (AppState.rapid.fillDrafts[q.id] || '');
-    const cls = locked
-      ? ans.status === 'correct'
-        ? 'fill-input is-correct'
-        : 'fill-input is-wrong'
-      : 'fill-input';
+    const isTheory = getFillSubtype(q) === 'theory';
+    const cls = `${isTheory ? 'fill-input is-theory' : 'fill-input'}${
+      locked ? (ans.status === 'correct' ? ' is-correct' : ' is-wrong') : ''
+    }`;
     const wordBank = Array.isArray(q.wordBank) ? q.wordBank : [];
     const hideChips = isRapidHideChips();
     const revealed = AppState.rapid.chipsRevealed.has(q.id);
@@ -1901,7 +2150,7 @@ function renderRapidQuestionBody(q, ans) {
           hideChips && !locked
             ? `
           <div class="strict-written-bar">
-            <span class="strict-written-badge">✍️ Modo Escrito (sin fichas)</span>
+            <span class="strict-written-badge">${isTheory ? '✍️ Escrito Teoría (sin fichas)' : '💻 Escrito Código (sin fichas)'}</span>
             ${
               wordBank.length > 0
                 ? `<button type="button" class="strict-reveal-btn" data-rapid-reveal-bank="${escapeHtml(q.id)}">
@@ -2050,7 +2299,11 @@ function renderRapidView() {
   if (!container) return;
 
   const R = AppState.rapid;
-  const labs = getAllLabs();
+  const courseId = getActiveCourseId();
+  const labs = getLabsForCourse(courseId);
+  if (R.lab !== 'all' && !labs.some((l) => l.id === R.lab)) {
+    R.lab = 'all';
+  }
   const questions = getFilteredRapidQuestions();
 
   let okCount = 0;
@@ -2082,7 +2335,7 @@ function renderRapidView() {
                 <div class="question-meta-row">
                   <span class="meta-chip">#${idx + 1}</span>
                   <span class="meta-chip">${escapeHtml(q.labShortTitle || '')}</span>
-                  <span class="meta-chip">${escapeHtml(getQuestionTypeLabel(q.type))}</span>
+                  <span class="meta-chip ${getQuestionTypeChipClass(q)}">${escapeHtml(getQuestionTypeLabel(q))}</span>
                   <span class="meta-chip diff-${escapeHtml(q.difficulty || 'medium')}">${escapeHtml(getDifficultyLabel(q.difficulty))}</span>
                 </div>
 
@@ -2168,11 +2421,12 @@ function renderRapidView() {
         </select>
         <select class="control-select" id="rapidTypeSel" aria-label="Filtrar por Tipo">
           <option value="all" ${R.type === 'all' ? 'selected' : ''}>Todos los tipos</option>
+          <option value="fill-theory" ${R.type === 'fill-theory' ? 'selected' : ''}>✍️ Completar Teoría</option>
+          <option value="fill-code" ${R.type === 'fill-code' ? 'selected' : ''}>💻 Completar Código</option>
           <option value="mcq" ${R.type === 'mcq' ? 'selected' : ''}>Opción múltiple</option>
           <option value="code" ${R.type === 'code' ? 'selected' : ''}>Análisis de código</option>
           <option value="tf" ${R.type === 'tf' ? 'selected' : ''}>Verdadero / Falso</option>
-          <option value="fill" ${R.type === 'fill' ? 'selected' : ''}>✍️ Completar código</option>
-          <option value="order" ${R.type === 'order' ? 'selected' : ''}>Ordenar</option>
+          <option value="order" ${R.type === 'order' ? 'selected' : ''}>Ordenar pasos</option>
           <option value="match" ${R.type === 'match' ? 'selected' : ''}>Emparejar</option>
         </select>
         <input
@@ -2266,8 +2520,9 @@ function finishRapidSession() {
   const total = entries.length;
   const score = Math.round((correct / total) * 100);
   const durationSec = Math.round((Date.now() - AppState.rapid.startedAt) / 1000);
-  const scopeLab = AppState.rapid.lab === 'all' ? null : getLabById(AppState.rapid.lab);
-  const scopeLabel = `Modo Rápido · ${scopeLab ? scopeLab.shortTitle : 'Unidad III'}`;
+  const course = getCurrentCourse();
+  const scopeLab = AppState.rapid.lab === 'all' ? null : getLabById(AppState.rapid.lab, course?.id);
+  const scopeLabel = `Modo Rápido · ${scopeLab ? scopeLab.shortTitle : (course?.shortLabel || course?.title || 'Curso')}`;
 
   const newly = Storage.recordSession({
     mode: 'rapid',
@@ -2307,19 +2562,34 @@ function stopExamTimer() {
   }
 }
 
-function getExamQuestionPool(scope, format = 'mixed') {
-  const all = getAllQuestions(scope);
-  return format === 'written' ? all.filter((q) => q.type === 'fill') : all;
+function getExamQuestionPool(scope, format = 'mixed', courseId = getActiveCourseId()) {
+  const all = getAllQuestions(scope, courseId);
+  if (format === 'written-theory' || format === 'written') {
+    return all.filter((q) => q.type === 'fill' && getFillSubtype(q) === 'theory');
+  }
+  if (format === 'written-code') {
+    return all.filter((q) => q.type === 'fill' && getFillSubtype(q) === 'code');
+  }
+  return all;
+}
+
+function isWrittenExamFormat(format) {
+  return format === 'written-theory' || format === 'written-code' || format === 'written';
 }
 
 function startExamSession() {
   const E = AppState.exam;
-  const pool = shuffleArray(getExamQuestionPool(E.scope, E.format));
+  const courseId = getActiveCourseId();
+  const activeFormat = getResolvedExamFormat(courseId);
+  E.format = activeFormat;
+  const pool = shuffleArray(getExamQuestionPool(E.scope, activeFormat, courseId));
   if (pool.length === 0) {
     showToast(
-      E.format === 'written'
-        ? 'No hay preguntas escritas (completar) en este alcance.'
-        : 'No hay preguntas en este alcance.',
+      activeFormat === 'written-theory'
+        ? 'No hay preguntas escritas de teoría en este alcance.'
+        : activeFormat === 'written-code'
+          ? 'No hay preguntas escritas de código en este alcance.'
+          : 'No hay preguntas en este alcance.',
       'error',
       '⚠️'
     );
@@ -2473,9 +2743,15 @@ function submitExam() {
   const score = total > 0 ? Math.round((correct / total) * 100) : 0;
   const passed = score >= 70;
   const bonusXp = passed ? 40 : 15;
-  const scopeLab = E.scope === 'all' ? null : getLabById(E.scope);
-  const examPrefix = E.format === 'written' ? 'Simulacro Escrito' : 'Simulacro';
-  const scopeLabel = `${examPrefix} · ${scopeLab ? scopeLab.shortTitle : 'Toda la Unidad III'}`;
+  const course = getCurrentCourse();
+  const scopeLab = E.scope === 'all' ? null : getLabById(E.scope, course?.id);
+  const examPrefix =
+    E.format === 'written-theory' || E.format === 'written'
+      ? 'Simulacro Escrito (Teoría)'
+      : E.format === 'written-code'
+        ? 'Simulacro Escrito (Código)'
+        : 'Simulacro';
+  const scopeLabel = `${examPrefix} · ${scopeLab ? scopeLab.shortTitle : (course?.shortLabel || course?.title || 'Curso')}`;
 
   const newly = Storage.recordSession({
     mode: 'exam',
@@ -2552,14 +2828,15 @@ function renderExamQuestionInput(q) {
   if (q.type === 'fill') {
     const val = typeof ans === 'string' ? ans : '';
     const wordBank = Array.isArray(q.wordBank) ? q.wordBank : [];
-    const hideChips = E.format === 'written' || Storage.getSettings().strictWritten;
+    const isTheory = getFillSubtype(q) === 'theory';
+    const hideChips = isWrittenExamFormat(E.format) || Storage.getSettings().strictWritten;
     return `
       <div class="fill-arena">
         ${
           hideChips
             ? `
           <div class="strict-written-bar">
-            <span class="strict-written-badge">✍️ Modo Examen Escrito — responde de memoria (sin fichas)</span>
+            <span class="strict-written-badge">${isTheory ? '✍️ Examen Escrito · Teoría — responde de memoria (sin fichas)' : '💻 Examen Escrito · Código — responde de memoria (sin fichas)'}</span>
           </div>
         `
             : ''
@@ -2567,9 +2844,9 @@ function renderExamQuestionInput(q) {
         <input
           type="text"
           id="examFillInput"
-          class="fill-input"
+          class="${isTheory ? 'fill-input is-theory' : 'fill-input'}"
           value="${escapeHtml(val)}"
-          placeholder="${hideChips ? 'Escribe la respuesta exacta de memoria...' : 'Escribe tu respuesta aquí...'}"
+          placeholder="${hideChips ? (isTheory ? 'Escribe el concepto de memoria...' : 'Escribe la sintaxis/código de memoria...') : 'Escribe tu respuesta aquí...'}"
           autocomplete="off"
           spellcheck="false"
         />
@@ -2668,34 +2945,75 @@ function renderExamView() {
   if (!container) return;
 
   const E = AppState.exam;
-  const labs = getAllLabs();
+  const course = getCurrentCourse();
+  const courseId = course?.id || DEFAULT_COURSE_ID;
+  const courseLabel = course?.shortLabel || course?.title || 'Curso';
+  const labs = getLabsForCourse(courseId);
 
   if (E.phase === 'config') {
-    const availableCount = getExamQuestionPool(E.scope, E.format).length;
+    if (E.scope !== 'all' && !labs.some((l) => l.id === E.scope)) {
+      E.scope = 'all';
+    }
+    const activeFormat = getResolvedExamFormat(courseId);
+    const availableCount = getExamQuestionPool(E.scope, activeFormat, courseId).length;
     const actualCount = Math.min(E.length, availableCount);
-    const totalAllForFormat = getExamQuestionPool('all', E.format).length;
-    const totalMixed = getAllQuestions('all').length;
-    const totalWritten = getExamQuestionPool('all', 'written').length;
+    const totalAllForFormat = getExamQuestionPool('all', activeFormat, courseId).length;
+    const totalMixed = getAllQuestions('all', courseId).length;
+    const totalTheory = getExamQuestionPool('all', 'written-theory', courseId).length;
+    const totalCode = getExamQuestionPool('all', 'written-code', courseId).length;
+
+    const formatSummaryLabel =
+      activeFormat === 'written-theory'
+        ? 'preguntas escritas de teoría (sin fichas)'
+        : activeFormat === 'written-code'
+          ? 'preguntas escritas de código (sin fichas)'
+          : 'preguntas aleatorias';
+
+    const startBtnCls =
+      activeFormat === 'written-theory'
+        ? 'btn-purple'
+        : activeFormat === 'written-code'
+          ? 'btn-orange'
+          : 'btn-green';
+
+    const startBtnText =
+      activeFormat === 'written-theory'
+        ? `✍️ Comenzar Examen Escrito · Teoría (${actualCount} preg.)`
+        : activeFormat === 'written-code'
+          ? `💻 Comenzar Examen Escrito · Código (${actualCount} preg.)`
+          : `🚀 Comenzar Simulacro Mixto (${actualCount} preg.)`;
 
     container.innerHTML = `
       <div class="view-header">
         <h1 class="view-title">📝 Simulacro Cronometrado de Examen</h1>
-        <p class="view-subtitle">Condiciones reales de evaluación: reloj en vivo, sin spoilers y reporte detallado por laboratorio.</p>
+        <p class="view-subtitle">Condiciones reales de evaluación para <strong>${escapeHtml(course?.title || 'tu curso')}</strong>: reloj en vivo, sin spoilers y reporte detallado.</p>
       </div>
 
       <div class="exam-config-card">
         <div>
           <div class="config-group-label">1. Formato de Examen</div>
           <div class="exam-format-grid">
-            <button type="button" class="exam-format-card ${E.format === 'mixed' ? 'active' : ''}" data-exam-format="mixed">
-              <span class="exam-format-icon">🎯</span>
-              <span class="exam-format-title">Mixto (5 mecánicas)</span>
-              <span class="exam-format-desc">Opción múltiple, código, V/F, completar, ordenar y emparejar (${totalMixed} preg.).</span>
+            <button type="button" class="exam-format-card format-written ${activeFormat === 'written-theory' ? 'active' : ''}" data-exam-format="written-theory">
+              <div class="exam-format-top">
+                <span class="exam-format-icon">✍️</span>
+                <span class="exam-format-rec">⭐ Recomendado</span>
+              </div>
+              <span class="exam-format-title">Solo Escrito — Teoría (Tipo Examen Real)</span>
+              <span class="exam-format-desc">100% completar conceptos teóricos de memoria, sin código ni fichas (${totalTheory} preg.).</span>
             </button>
-            <button type="button" class="exam-format-card format-written ${E.format === 'written' ? 'active' : ''}" data-exam-format="written">
-              <span class="exam-format-icon">✍️</span>
-              <span class="exam-format-title">Solo Escrito (Completar — Tipo Examen Real)</span>
-              <span class="exam-format-desc">100% completar código de memoria, sin fichas de ayuda (${totalWritten} preg. escritas).</span>
+            <button type="button" class="exam-format-card format-code ${activeFormat === 'written-code' ? 'active' : ''}" data-exam-format="written-code">
+              <div class="exam-format-top">
+                <span class="exam-format-icon">💻</span>
+              </div>
+              <span class="exam-format-title">Solo Escrito — Código y Sintaxis</span>
+              <span class="exam-format-desc">Completar métodos, parámetros y APIs en bloques de código, sin fichas (${totalCode} preg.).</span>
+            </button>
+            <button type="button" class="exam-format-card ${activeFormat === 'mixed' ? 'active' : ''}" data-exam-format="mixed">
+              <div class="exam-format-top">
+                <span class="exam-format-icon">🎯</span>
+              </div>
+              <span class="exam-format-title">Mixto (Todas las mecánicas)</span>
+              <span class="exam-format-desc">Opción múltiple, V/F, completar, ordenar pasos y emparejar (${totalMixed} preg.).</span>
             </button>
           </div>
         </div>
@@ -2704,11 +3022,11 @@ function renderExamView() {
           <div class="config-group-label">2. Alcance del Simulacro</div>
           <div class="choice-pills">
             <button type="button" class="choice-pill ${E.scope === 'all' ? 'active' : ''}" data-exam-scope="all">
-              🌟 Toda la Unidad III (${totalAllForFormat} preg.)
+              🌟 Todo ${escapeHtml(courseLabel)} (${totalAllForFormat} preg.)
             </button>
             ${labs
               .map((l) => {
-                const cnt = getExamQuestionPool(l.id, E.format).length;
+                const cnt = getExamQuestionPool(l.id, activeFormat, courseId).length;
                 return `
               <button type="button" class="choice-pill ${E.scope === l.id ? 'active' : ''}" data-exam-scope="${escapeHtml(l.id)}">
                 ${escapeHtml(l.icon || '📘')} ${escapeHtml(l.shortTitle)} (${cnt})
@@ -2751,18 +3069,14 @@ function renderExamView() {
 
         <div style="padding-top:6px;display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;">
           <span style="font-size:0.88rem;font-weight:800;color:var(--text-muted)">
-            Se seleccionarán <strong>${actualCount}</strong> ${E.format === 'written' ? 'preguntas escritas (sin fichas)' : 'preguntas aleatorias'}${
+            Se seleccionarán <strong>${actualCount}</strong> ${formatSummaryLabel}${
               availableCount < E.length && availableCount > 0
                 ? ` · <em>máximo disponible en este alcance: ${availableCount}</em>`
                 : ''
             } · Nota aprobatoria: <strong>70%</strong>
           </span>
-          <button type="button" class="btn ${E.format === 'written' ? 'btn-purple' : 'btn-green'} btn-lg" data-exam-start ${actualCount === 0 ? 'disabled' : ''}>
-            ${
-              E.format === 'written'
-                ? `✍️ Comenzar Simulacro Escrito (${actualCount} preg.)`
-                : `🚀 Comenzar Simulacro (${actualCount} preg.)`
-            }
+          <button type="button" class="btn ${startBtnCls} btn-lg" data-exam-start ${actualCount === 0 ? 'disabled' : ''}>
+            ${startBtnText}
           </button>
         </div>
       </div>
@@ -2783,9 +3097,11 @@ function renderExamView() {
           <div style="font-size:1.05rem;font-weight:900;color:var(--text-strong);display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
             <span>Pregunta ${E.currentIndex + 1} de ${E.questions.length}</span>
             ${
-              E.format === 'written'
-                ? `<span class="hud-pill hud-strict">✍️ Solo Escrito</span>`
-                : ''
+              E.format === 'written-theory' || E.format === 'written'
+                ? `<span class="hud-pill hud-strict">✍️ Escrito · Teoría</span>`
+                : E.format === 'written-code'
+                  ? `<span class="hud-pill hud-strict">💻 Escrito · Código</span>`
+                  : ''
             }
           </div>
           <div style="font-size:0.8rem;font-weight:800;color:var(--text-muted);">
@@ -2815,7 +3131,7 @@ function renderExamView() {
       <div class="exam-question-card">
         <div class="question-meta-row">
           <span class="meta-chip">${escapeHtml(q.labShortTitle || '')}</span>
-          <span class="meta-chip">${escapeHtml(getQuestionTypeLabel(q.type))}</span>
+          <span class="meta-chip ${getQuestionTypeChipClass(q)}">${escapeHtml(getQuestionTypeLabel(q))}</span>
           <span class="meta-chip diff-${escapeHtml(q.difficulty || 'medium')}">${escapeHtml(getDifficultyLabel(q.difficulty))}</span>
         </div>
 
@@ -2851,7 +3167,7 @@ function renderExamView() {
           cntEl.textContent = String(E.questions.filter((item) => isExamQuestionAnswered(item)).length);
         }
       });
-      if (E.format === 'written' || Storage.getSettings().strictWritten) {
+      if (isWrittenExamFormat(E.format) || Storage.getSettings().strictWritten) {
         requestAnimationFrame(() => {
           fillInp.focus({ preventScroll: true });
           const len = fillInp.value.length;
@@ -2975,9 +3291,11 @@ function renderMistakesView() {
   const container = document.getElementById('view-mistakes');
   if (!container) return;
 
-  const mistakeIds = Storage.getMistakeIds();
+  const course = getCurrentCourse();
+  const courseId = course?.id || DEFAULT_COURSE_ID;
+  const mistakeIds = getActiveCourseMistakeIds();
   const state = Storage.getState();
-  const allQs = getAllQuestions('all');
+  const allQs = getAllQuestions('all', courseId);
   const qMap = new Map(allQs.map((q) => [q.id, q]));
   const mistakeQs = mistakeIds.map((id) => qMap.get(id)).filter(Boolean);
 
@@ -3016,7 +3334,7 @@ function renderMistakesView() {
           return `
             <article class="mistake-card">
               <div class="mistake-card-head">
-                <span class="meta-chip">${escapeHtml(q.sectionTitle || '')} · ${escapeHtml(getQuestionTypeLabel(q.type))}</span>
+                <span class="meta-chip ${getQuestionTypeChipClass(q)}">${escapeHtml(q.sectionTitle || '')} · ${escapeHtml(getQuestionTypeLabel(q))}</span>
                 <div class="hit-dots" title="Responde bien 2 veces para graduar esta pregunta">
                   <span>Dominio:</span>
                   <span class="hit-dot ${hits >= 1 ? 'filled' : ''}"></span>
@@ -3078,7 +3396,8 @@ function renderMistakesView() {
 
 function refreshFlashcardDeck(keepShuffle = false) {
   const F = AppState.flashcards;
-  let cards = getAllFlashcards(F.lab);
+  const courseId = getActiveCourseId();
+  let cards = getAllFlashcards(F.lab, courseId);
 
   if (F.filterStatus === 'known') {
     cards = cards.filter((c) => Storage.getFlashcardStatus(c.id) === 'known');
@@ -3096,12 +3415,17 @@ function renderFlashcardsView() {
   if (!container) return;
 
   const F = AppState.flashcards;
-  const labs = getAllLabs();
-  const allScopeCards = getAllFlashcards(F.lab);
+  const courseId = getActiveCourseId();
+  const labs = getLabsForCourse(courseId);
+  if (F.lab !== 'all' && !labs.some((l) => l.id === F.lab)) {
+    F.lab = 'all';
+    F.cards = [];
+  }
+  const allScopeCards = getAllFlashcards(F.lab, courseId);
   const knownCount = allScopeCards.filter((c) => Storage.getFlashcardStatus(c.id) === 'known').length;
   const reviewCount = allScopeCards.length - knownCount;
 
-  if (F.cards.length === 0) {
+  if (F.cards.length === 0 && allScopeCards.length > 0) {
     refreshFlashcardDeck(false);
   }
 
@@ -3203,8 +3527,13 @@ function renderCheatsheetView() {
   if (!container) return;
 
   const C = AppState.cheatsheet;
-  const labs = getAllLabs();
-  let items = getAllCheatsheet(C.lab);
+  const course = getCurrentCourse();
+  const courseId = course?.id || DEFAULT_COURSE_ID;
+  const labs = getLabsForCourse(courseId);
+  if (C.lab !== 'all' && !labs.some((l) => l.id === C.lab)) {
+    C.lab = 'all';
+  }
+  let items = getAllCheatsheet(C.lab, courseId);
 
   if (C.search.trim()) {
     const term = C.search.trim().toLowerCase();
@@ -3325,6 +3654,80 @@ function downloadTextFile(filename, content, mime = 'application/json') {
   URL.revokeObjectURL(url);
 }
 
+function getCustomCourseTemplateJson() {
+  return JSON.stringify(
+    {
+      type: 'course',
+      id: 'sistemas-operativos',
+      title: 'Sistemas Operativos',
+      subtitle: 'Unidad I · Procesos, Hilos, Planificación y Memoria',
+      shortLabel: 'SO · Unidad I',
+      icon: '🖥️',
+      color: '#1cb0f6',
+      tag: '1 Unidad Demo',
+      labs: [
+        {
+          id: 'so-u1-procesos',
+          title: 'Unidad 1: Procesos y Planificación de CPU',
+          shortTitle: 'U1 · Procesos',
+          subtitle: 'Estados de un proceso, PCB, cambio de contexto y algoritmos de planificación',
+          icon: '⚙️',
+          color: '#1cb0f6',
+          sections: [
+            {
+              id: 'so-s1',
+              title: 'Estados y PCB',
+              icon: '⚙️',
+              description: 'Ciclo de vida de un proceso y Bloque de Control de Proceso.',
+              questions: [
+                {
+                  id: 'so-q01',
+                  type: 'fill',
+                  subtype: 'theory',
+                  difficulty: 'easy',
+                  prompt: 'La estructura de datos que almacena el estado, registros y contador de programa de cada proceso se llama ________ (siglas en inglés).',
+                  acceptedAnswers: ['PCB', 'Process Control Block', 'Bloque de Control de Proceso'],
+                  wordBank: ['PCB', 'CPU', 'RAM', 'PID'],
+                  hint: 'Sus siglas en inglés significan Process Control Block.',
+                  explanation: 'El PCB (Process Control Block) guarda toda la información necesaria para suspender y reanudar un proceso durante un cambio de contexto.',
+                },
+                {
+                  id: 'so-q02',
+                  type: 'mcq',
+                  difficulty: 'easy',
+                  prompt: '¿Qué algoritmo de planificación asigna un cuanto de tiempo fijo (*quantum*) a cada proceso en forma circular?',
+                  options: ['FCFS', 'Round Robin', 'SJF no expulsivo', 'LIFO'],
+                  answer: 1,
+                  explanation: 'Round Robin asigna un quantum fijo de CPU a cada proceso en la cola de listos para garantizar tiempos de respuesta justos.',
+                },
+              ],
+            },
+          ],
+          flashcards: [
+            {
+              id: 'so-f01',
+              tag: 'Procesos',
+              front: '¿Qué es un cambio de contexto (context switch)?',
+              back: 'Es el proceso mediante el cual el SO guarda el estado del proceso actual en su PCB y carga el estado guardado del siguiente proceso a ejecutar.',
+            },
+          ],
+          cheatsheet: [
+            {
+              id: 'so-c01',
+              title: 'Estados clásicos de un proceso',
+              category: 'Fundamentos',
+              summary: 'Nuevo → Listo → Ejecución → (Bloqueado / Espera) → Terminado.',
+              pitfall: 'Un proceso bloqueado por E/S pasa primero a Listo cuando termina la E/S, NO directamente a Ejecución.',
+            },
+          ],
+        },
+      ],
+    },
+    null,
+    2
+  );
+}
+
 function getCustomPackTemplateJson() {
   return JSON.stringify(
     {
@@ -3343,6 +3746,17 @@ function getCustomPackTemplateJson() {
           questions: [
             {
               id: 'rag-q01',
+              type: 'fill',
+              subtype: 'theory',
+              difficulty: 'easy',
+              prompt: 'La técnica que recupera fragmentos relevantes de una base de conocimiento externa y los inyecta en el prompt antes de generar la respuesta se conoce por las siglas ________.',
+              acceptedAnswers: ['RAG', 'Retrieval-Augmented Generation', 'Generación Aumentada por Recuperación'],
+              wordBank: ['RAG', 'LCEL', 'JSON', 'Fine-tuning'],
+              hint: 'Retrieval-Augmented Generation.',
+              explanation: 'RAG combina recuperación semántica de documentos con la generación del LLM para reducir alucinaciones.',
+            },
+            {
+              id: 'rag-q02',
               type: 'mcq',
               difficulty: 'easy',
               prompt: '¿Qué significan las siglas **RAG** en aplicaciones con LLMs?',
@@ -3358,7 +3772,7 @@ function getCustomPackTemplateJson() {
                 'RAG (Retrieval-Augmented Generation) recupera fragmentos relevantes de una base de conocimiento y los inyecta en el prompt del LLM.',
             },
             {
-              id: 'rag-q02',
+              id: 'rag-q03',
               type: 'tf',
               difficulty: 'easy',
               prompt: 'Los embeddings representan textos como vectores numéricos que capturan similitud semántica.',
@@ -3394,27 +3808,36 @@ function getCustomPackTemplateJson() {
 
 function openCustomPackModal() {
   openModal({
-    title: '📦 Importar nuevo curso / pack JSON',
+    title: '📦 Importar nuevo Curso o Pack JSON',
     bodyHtml: `
       <p style="margin-bottom:10px;">
-        Puedes ampliar EstudiaPue agregando nuevos cursos o laboratorios en formato JSON (con secciones, preguntas, flashcards y guía rápida).
+        Puedes importar un <strong>Curso completo</strong> (con múltiples unidades/labs que aparecerá en <em>📚 Mis Cursos</em>) o un <strong>Lab/Unidad individual</strong>.
       </p>
       <p style="font-size:0.84rem;color:var(--text-muted);margin-bottom:14px;">
-        Descarga la plantilla de ejemplo para ver la estructura exacta y luego sube tu archivo <code>.json</code>.
+        Descarga una plantilla JSON para ver la estructura exacta (incluye preguntas escritas de teoría con <code>subtype: "theory"</code>) y luego sube tu archivo <code>.json</code>.
       </p>
     `,
     actions: [
       {
-        label: '📄 Descargar Plantilla JSON',
+        label: '📥 Plantilla Curso JSON',
+        cls: 'btn-surface',
+        keepOpen: true,
+        onClick: () => {
+          downloadTextFile('estudiapue-curso-plantilla.json', getCustomCourseTemplateJson());
+          showToast('Plantilla de Curso JSON descargada', 'success', '📥');
+        },
+      },
+      {
+        label: '📄 Plantilla Lab JSON',
         cls: 'btn-surface',
         keepOpen: true,
         onClick: () => {
           downloadTextFile('estudiapue-pack-plantilla.json', getCustomPackTemplateJson());
-          showToast('Plantilla JSON descargada', 'success', '📄');
+          showToast('Plantilla de Lab JSON descargada', 'success', '📄');
         },
       },
       {
-        label: '📂 Seleccionar archivo JSON',
+        label: '📤 Seleccionar archivo JSON',
         cls: 'btn-green',
         onClick: () => {
           document.getElementById('fileImportPack')?.click();
@@ -3430,7 +3853,9 @@ function renderProfileView() {
 
   const state = Storage.getState();
   const rankProg = Storage.getNextRankProgress();
-  const labs = getAllLabs();
+  const course = getCurrentCourse();
+  const courseId = course?.id || DEFAULT_COURSE_ID;
+  const labs = getLabsForCourse(courseId);
   const customPacks = Storage.getCustomPacks();
   const unlockedSet = new Set(state.achievements || []);
 
@@ -3446,7 +3871,7 @@ function renderProfileView() {
   container.innerHTML = `
     <div class="view-header">
       <h1 class="view-title">🏆 Perfil, Logros e Historial</h1>
-      <p class="view-subtitle">Tu avance en IA Unidad III, medallas desbloqueadas y gestión de respaldos.</p>
+      <p class="view-subtitle">Tu avance en <strong>${escapeHtml(course?.title || 'EstudiaPue')}</strong>, medallas desbloqueadas y gestión de respaldos.</p>
     </div>
 
     <section class="profile-section">
@@ -3506,7 +3931,7 @@ function renderProfileView() {
     </section>
 
     <section class="profile-section">
-      <div class="profile-section-title"><span>📊 Dominio por Laboratorio</span></div>
+      <div class="profile-section-title"><span>📊 Dominio por Laboratorio · ${escapeHtml(course?.shortLabel || course?.title || '')}</span></div>
       ${labs
         .map((lab) => {
           const p = Storage.getLabProgress(lab);
@@ -3578,7 +4003,7 @@ function renderProfileView() {
             <div class="custom-pack-item">
               <div>
                 <strong>${escapeHtml(pack.icon || '📦')} ${escapeHtml(pack.title)}</strong>
-                <div style="font-size:0.78rem;color:var(--text-muted);">ID: ${escapeHtml(pack.id)}</div>
+                <div style="font-size:0.78rem;color:var(--text-muted);">${pack.type === 'course' || Array.isArray(pack.labs) ? 'Curso completo' : 'Unidad / Lab'} · ID: ${escapeHtml(pack.id)}</div>
               </div>
               <button type="button" class="btn btn-ghost btn-sm" style="color:var(--red-text);" data-remove-pack="${escapeHtml(pack.id)}">
                 Eliminar
@@ -3641,35 +4066,47 @@ function handleGlobalClick(e) {
   const quickBtn = target.closest('[data-quick-action]');
   if (quickBtn) {
     const act = quickBtn.dataset.quickAction;
+    const course = getCurrentCourse();
+    const courseId = course?.id || DEFAULT_COURSE_ID;
+    const courseLabel = course?.shortLabel || course?.title || 'Curso';
+
     if (act === 'written-drill') {
       const scope = quickBtn.dataset.writtenScope || AppState.pathScope || 'all';
-      const fillQs = shuffleArray(getAllQuestions(scope).filter((q) => q.type === 'fill'));
+      const fillQs = shuffleArray(
+        getAllQuestions(scope, courseId).filter(
+          (q) => q.type === 'fill' && getFillSubtype(q) === 'theory'
+        )
+      );
       if (fillQs.length === 0) {
-        showToast('No hay preguntas de completar disponibles en este alcance.', 'error', '⚠️');
+        showToast(
+          'Este alcance aún no tiene preguntas escritas de teoría. Prueba "Simulacro" → "Solo Escrito — Código".',
+          'error',
+          '⚠️'
+        );
         return;
       }
-      const scopeLab = scope === 'all' ? null : getLabById(scope);
+      const scopeLab = scope === 'all' ? null : getLabById(scope, courseId);
       startLesson({
         questions: fillQs,
         mode: 'written',
         scopeId: scope,
-        scopeLabel: `✍️ Examen Escrito · ${scopeLab ? scopeLab.shortTitle : 'Unidad III'} (${fillQs.length})`,
+        scopeLabel: `✍️ Examen Escrito (Teoría) · ${scopeLab ? scopeLab.shortTitle : courseLabel} (${fillQs.length})`,
         strictWritten: true,
       });
     } else if (act === 'random-20') {
-      const qs = shuffleArray(getAllQuestions('all')).slice(0, 20);
+      const qs = shuffleArray(getAllQuestions('all', courseId)).slice(0, 20);
       startLesson({
         questions: qs,
         mode: 'lesson',
         scopeId: 'all',
-        scopeLabel: 'Práctica Aleatoria (20 preguntas)',
+        scopeLabel: `Práctica Aleatoria · ${courseLabel} (${qs.length})`,
       });
     } else if (act === 'practice-mistakes') {
-      const ids = Storage.getMistakeIds();
-      const map = new Map(getAllQuestions('all').map((q) => [q.id, q]));
+      const ids = getActiveCourseMistakeIds();
+      const map = new Map(getAllQuestions('all', courseId).map((q) => [q.id, q]));
       const qs = ids.map((id) => map.get(id)).filter(Boolean);
       if (qs.length === 0) {
-        showToast('¡No tienes errores pendientes!', 'success', '🎉');
+        showToast('¡No tienes errores pendientes en este curso!', 'success', '🎉');
         navigateTo('mistakes');
         return;
       }
@@ -3677,13 +4114,59 @@ function handleGlobalClick(e) {
         questions: shuffleArray(qs),
         mode: 'mistakes',
         scopeId: 'mistakes',
-        scopeLabel: `Repaso de Errores (${qs.length})`,
+        scopeLabel: `Repaso de Errores · ${courseLabel} (${qs.length})`,
       });
     }
     return;
   }
 
-  // 5. Open Custom Pack Modal
+  // 5. COURSES VIEW actions & Open Custom Pack Modal
+  const selectCourseBtn = target.closest('[data-select-course]');
+  if (selectCourseBtn) {
+    selectCourse(selectCourseBtn.dataset.selectCourse, { goToPath: true });
+    return;
+  }
+
+  const removeCourseBtn = target.closest('[data-remove-course]');
+  if (removeCourseBtn) {
+    const cId = removeCourseBtn.dataset.removeCourse;
+    const targetCourse = getCourseById(cId);
+    openModal({
+      title: '🗑️ ¿Eliminar curso importado?',
+      bodyHtml: `<p>Se eliminará <strong>${escapeHtml(targetCourse?.title || cId)}</strong> de tu lista de cursos. Tu XP y logros generales se mantienen intactos.</p>`,
+      actions: [
+        { label: 'Cancelar', cls: 'btn-surface' },
+        {
+          label: 'Sí, eliminar curso',
+          cls: 'btn-red',
+          onClick: () => {
+            Storage.removeCustomPack(cId);
+            if (Storage.getActiveCourseId() === cId) {
+              selectCourse(DEFAULT_COURSE_ID, { goToPath: false, silent: true });
+            }
+            SoundEngine.playTap();
+            syncGlobalStats();
+            renderCoursesView();
+            showToast('Curso importado eliminado', 'success', '🗑️');
+          },
+        },
+      ],
+    });
+    return;
+  }
+
+  if (target.closest('[data-download-course-template]')) {
+    downloadTextFile('estudiapue-curso-plantilla.json', getCustomCourseTemplateJson());
+    SoundEngine.playTap();
+    showToast('Plantilla de Curso JSON descargada', 'success', '📥');
+    return;
+  }
+
+  if (target.closest('[data-import-course-json]')) {
+    document.getElementById('fileImportPack')?.click();
+    return;
+  }
+
   if (target.closest('[data-open-pack-modal]')) {
     openCustomPackModal();
     return;
@@ -3700,10 +4183,11 @@ function handleGlobalClick(e) {
 
   const secBtn = target.closest('[data-launch-section]');
   if (secBtn) {
+    const courseId = getActiveCourseId();
     const [labId, secId] = secBtn.dataset.launchSection.split('::');
-    const lab = getLabById(labId);
+    const lab = getLabById(labId, courseId);
     const sec = lab?.sections?.find((s) => s.id === secId);
-    const qs = getQuestionsBySection(labId, secId);
+    const qs = getQuestionsBySection(labId, secId, courseId);
     startLesson({
       questions: qs,
       mode: 'lesson',
@@ -3715,9 +4199,10 @@ function handleGlobalClick(e) {
 
   const labBtn = target.closest('[data-launch-lab]');
   if (labBtn) {
+    const courseId = getActiveCourseId();
     const labId = labBtn.dataset.launchLab;
-    const lab = getLabById(labId);
-    const qs = shuffleArray(getAllQuestions(labId));
+    const lab = getLabById(labId, courseId);
+    const qs = shuffleArray(getAllQuestions(labId, courseId));
     startLesson({
       questions: qs,
       mode: 'lesson',
@@ -3729,18 +4214,47 @@ function handleGlobalClick(e) {
 
   const labWrittenBtn = target.closest('[data-launch-lab-written]');
   if (labWrittenBtn) {
+    const courseId = getActiveCourseId();
     const labId = labWrittenBtn.dataset.launchLabWritten;
-    const lab = getLabById(labId);
-    const qs = shuffleArray(getAllQuestions(labId).filter((q) => q.type === 'fill'));
+    const lab = getLabById(labId, courseId);
+    const qs = shuffleArray(
+      getAllQuestions(labId, courseId).filter(
+        (q) => q.type === 'fill' && getFillSubtype(q) === 'theory'
+      )
+    );
     if (qs.length === 0) {
-      showToast('Este laboratorio no tiene preguntas escritas aún.', 'error', '⚠️');
+      showToast('Este laboratorio aún no tiene preguntas escritas de teoría.', 'error', '⚠️');
       return;
     }
     startLesson({
       questions: qs,
       mode: 'written',
       scopeId: labId,
-      scopeLabel: `✍️ Escrito · ${lab?.shortTitle || labId} (${qs.length})`,
+      scopeLabel: `✍️ Escrito Teoría · ${lab?.shortTitle || labId} (${qs.length})`,
+      strictWritten: true,
+    });
+    return;
+  }
+
+  const labWrittenCodeBtn = target.closest('[data-launch-lab-written-code]');
+  if (labWrittenCodeBtn) {
+    const courseId = getActiveCourseId();
+    const labId = labWrittenCodeBtn.dataset.launchLabWrittenCode;
+    const lab = getLabById(labId, courseId);
+    const qs = shuffleArray(
+      getAllQuestions(labId, courseId).filter(
+        (q) => q.type === 'fill' && getFillSubtype(q) === 'code'
+      )
+    );
+    if (qs.length === 0) {
+      showToast('Este laboratorio no tiene preguntas escritas de código.', 'error', '⚠️');
+      return;
+    }
+    startLesson({
+      questions: qs,
+      mode: 'written',
+      scopeId: labId,
+      scopeLabel: `💻 Escrito Código · ${lab?.shortTitle || labId} (${qs.length})`,
       strictWritten: true,
     });
     return;
@@ -3748,9 +4262,10 @@ function handleGlobalClick(e) {
 
   const bossBtn = target.closest('[data-launch-boss]');
   if (bossBtn) {
+    const courseId = getActiveCourseId();
     const labId = bossBtn.dataset.launchBoss;
-    const lab = getLabById(labId);
-    const qs = shuffleArray(getAllQuestions(labId)).slice(0, 12);
+    const lab = getLabById(labId, courseId);
+    const qs = shuffleArray(getAllQuestions(labId, courseId)).slice(0, 12);
     startLesson({
       questions: qs,
       mode: 'boss',
@@ -3889,7 +4404,9 @@ function handleGlobalClick(e) {
 
   // 9. RAPID MODE actions
   if (AppState.currentView === 'rapid') {
-    const qLookup = (qid) => getAllQuestions('all').find((x) => x.id === qid);
+    const qLookup = (qid) =>
+      getAllQuestions('all', getActiveCourseId()).find((x) => x.id === qid) ||
+      getAllQuestions('all').find((x) => x.id === qid);
 
     const rMcq = target.closest('[data-rapid-mcq]');
     if (rMcq) {
@@ -4092,7 +4609,11 @@ function handleGlobalClick(e) {
 
     const exFormat = target.closest('[data-exam-format]');
     if (exFormat) {
-      E.format = exFormat.dataset.examFormat === 'written' ? 'written' : 'mixed';
+      const fmt = exFormat.dataset.examFormat;
+      E.format =
+        fmt === 'written-theory' || fmt === 'written-code' || fmt === 'mixed'
+          ? fmt
+          : 'mixed';
       SoundEngine.playTap();
       renderExamView();
       return;
@@ -4372,7 +4893,11 @@ function handleGlobalClick(e) {
     const packId = rmPack.dataset.removePack;
     Storage.removeCustomPack(packId);
     if (AppState.pathScope === packId) AppState.pathScope = 'all';
+    if (!getCourseById(Storage.getActiveCourseId())) {
+      selectCourse(DEFAULT_COURSE_ID, { goToPath: false, silent: true });
+    }
     SoundEngine.playTap();
+    syncGlobalStats();
     renderProfileView();
     showToast('Pack personalizado eliminado', 'success', '🗑️');
     return;
@@ -4430,17 +4955,7 @@ function handleKeyboardShortcuts(e) {
       }
     }
 
-    // Rapid Mode: pressing Enter in a fill input checks that question immediately
-  if (AppState.currentView === 'rapid' && e.key === 'Enter' && tag === 'input') {
-    const qid = document.activeElement?.dataset?.rapidFillInput;
-    if (qid) {
-      e.preventDefault();
-      document.querySelector(`[data-rapid-fill-check="${CSS.escape(qid)}"]`)?.click();
-      return;
-    }
-  }
-
-  if (isTyping) return;
+    if (isTyping) return;
 
     if (e.key === 'Escape') {
       e.preventDefault();
@@ -4569,11 +5084,32 @@ function wireFileImports() {
             });
             return;
           }
-          Storage.addCustomPack(check.pack);
-          SoundEngine.playFanfare();
-          showToast(`Pack "${check.pack.title}" agregado a tu Ruta`, 'gold', '📦');
-          if (AppState.currentView === 'path') renderPathView();
-          else if (AppState.currentView === 'profile') renderProfileView();
+          if (check.kind === 'course') {
+            Storage.addCustomPack(check.pack);
+            SoundEngine.playFanfare();
+            selectCourse(check.pack.id, { goToPath: AppState.currentView !== 'courses', silent: true });
+            showToast(`Curso "${check.pack.title}" importado a Mis Cursos`, 'gold', check.pack.icon || '📚');
+            if (AppState.currentView === 'courses') renderCoursesView();
+            else if (AppState.currentView === 'profile') renderProfileView();
+          } else {
+            const packToSave = {
+              ...check.pack,
+              targetCourseId:
+                check.pack.targetCourseId ||
+                (AppState.currentView === 'path' ? getActiveCourseId() : IMPORTED_COURSE_ID),
+            };
+            Storage.addCustomPack(packToSave);
+            SoundEngine.playFanfare();
+            const destCourse = getCourseById(packToSave.targetCourseId);
+            showToast(
+              `Pack "${packToSave.title}" agregado a ${destCourse ? destCourse.title : 'Cursos Importados'}`,
+              'gold',
+              '📦'
+            );
+            if (AppState.currentView === 'courses') renderCoursesView();
+            else if (AppState.currentView === 'path') renderPathView();
+            else if (AppState.currentView === 'profile') renderProfileView();
+          }
           syncGlobalStats();
         } catch (err) {
           SoundEngine.playWrong();
@@ -4666,13 +5202,15 @@ function bootstrap() {
   wireFileImports();
   registerServiceWorker();
 
-  // Apply saved theme/sound/hearts
+  // Apply saved theme/sound/hearts & active course chrome
   applySettingsToDom();
+  syncCourseChrome();
 
-  // Parse PWA URL deep-link (?mode=exam|mistakes|flashcards|rapid|cheatsheet|profile)
+  // Parse PWA URL deep-link (?mode=courses|exam|mistakes|flashcards|rapid|cheatsheet|profile)
   const params = new URLSearchParams(window.location.search);
   const deepMode = params.get('mode');
   const allowedDeepModes = new Set([
+    'courses',
     'path',
     'rapid',
     'exam',

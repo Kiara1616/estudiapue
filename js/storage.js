@@ -91,6 +91,7 @@ function createDefaultState() {
       heartsMode: false,
       strictWritten: false,
       dailyGoal: 100,
+      activeCourseId: 'ia-u3',
     },
     questions: {},
     flashcards: {},
@@ -190,6 +191,10 @@ class StorageEngine {
     merged.settings.heartsMode = Boolean(merged.settings.heartsMode);
     merged.settings.strictWritten = Boolean(merged.settings.strictWritten);
     merged.settings.dailyGoal = Math.max(10, Number(merged.settings.dailyGoal) || 100);
+    merged.settings.activeCourseId =
+      typeof merged.settings.activeCourseId === 'string' && merged.settings.activeCourseId.trim()
+        ? merged.settings.activeCourseId.trim()
+        : 'ia-u3';
 
     return merged;
   }
@@ -313,10 +318,26 @@ class StorageEngine {
     next.heartsMode = Boolean(next.heartsMode);
     next.strictWritten = Boolean(next.strictWritten);
     next.dailyGoal = Math.max(10, Number(next.dailyGoal) || 100);
+    next.activeCourseId =
+      typeof next.activeCourseId === 'string' && next.activeCourseId.trim()
+        ? next.activeCourseId.trim()
+        : 'ia-u3';
 
     this._state.settings = next;
     this.save();
     return this.getSettings();
+  }
+
+  getActiveCourseId() {
+    const id = this._state.settings?.activeCourseId;
+    return typeof id === 'string' && id.trim() ? id.trim() : 'ia-u3';
+  }
+
+  setActiveCourseId(courseId) {
+    const nextId = typeof courseId === 'string' && courseId.trim() ? courseId.trim() : 'ia-u3';
+    this._state.settings.activeCourseId = nextId;
+    this.save();
+    return nextId;
   }
 
   _touchDailyActivity(xpDelta = 0) {
@@ -616,6 +637,32 @@ class StorageEngine {
       seen,
       mastered,
       percent: Math.round((mastered / total) * 100),
+    };
+  }
+
+  /**
+   * Computes aggregate mastery progress across all labs of a course.
+   * @param {object} course
+   * @returns {{ total: number, seen: number, mastered: number, percent: number }}
+   */
+  getCourseProgress(course) {
+    const labs = Array.isArray(course?.labs) ? course.labs : [];
+    let total = 0;
+    let seen = 0;
+    let mastered = 0;
+
+    for (const lab of labs) {
+      const p = this.getLabProgress(lab);
+      total += p.total;
+      seen += p.seen;
+      mastered += p.mastered;
+    }
+
+    return {
+      total,
+      seen,
+      mastered,
+      percent: total > 0 ? Math.round((mastered / total) * 100) : 0,
     };
   }
 
