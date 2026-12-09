@@ -1,4 +1,4 @@
-const CACHE_NAME = 'estudiapue-v4';
+const CACHE_NAME = 'estudiapue-v5';
 
 const PRECACHE_URLS = [
   '/',

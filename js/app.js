@@ -530,7 +530,14 @@ function syncCourseChrome() {
   const mobIcon = document.getElementById('mobileCourseIcon');
   const mobName = document.getElementById('mobileCourseName');
   if (mobIcon) mobIcon.textContent = course.icon || '📚';
-  if (mobName) mobName.textContent = shortLabel.length > 14 ? `${shortLabel.slice(0, 13)}…` : shortLabel;
+  const mobLabel =
+    course.mobileLabel ||
+    shortLabel
+      .replace(/\bUnidad\s+III\b/i, 'U3')
+      .replace(/\bUnidad\s+II\b/i, 'U2')
+      .replace(/\bUnidad\s+I\b/i, 'U1')
+      .replace(/\bUnidad\s+(\d+)\b/i, 'U$1');
+  if (mobName) mobName.textContent = mobLabel.length > 10 ? `${mobLabel.slice(0, 9)}…` : mobLabel;
 
   document.title = `EstudiaPue — ${course.title}`;
 }
@@ -1617,9 +1624,11 @@ function renderLessonView() {
   const rt = L.rt;
   const total = L.questions.length;
   const pct = Math.round(((L.index + (rt.checked ? 1 : 0)) / total) * 100);
-  const heartsDisplay = L.heartsMode
+  const heartsFull = L.heartsMode
     ? '❤️'.repeat(Math.max(0, L.hearts)) + '🤍'.repeat(Math.max(0, 5 - L.hearts))
     : '❤️ ∞';
+  const heartsCompact = L.heartsMode ? `❤️ ${Math.max(0, L.hearts)}` : '❤️ ∞';
+  const heartsDisplay = `<span class="hearts-full">${heartsFull}</span><span class="hearts-compact">${heartsCompact}</span>`;
   const strictSession = Boolean(L.strictWritten || Storage.getSettings().strictWritten);
 
   const canCheck = canCheckCurrentLessonQuestion();
