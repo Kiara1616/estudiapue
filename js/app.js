@@ -713,9 +713,13 @@ function renderSidebarStats() {
     <div class="rail-card">
       <div class="rail-card-title"><span>⚡ Accesos Rápidos</span></div>
       <div style="display:flex;flex-direction:column;gap:8px;">
-        <button type="button" class="btn btn-purple btn-sm btn-block" data-quick-action="written-drill">
-          ✍️ Examen Escrito (Teoría)${courseStats.theoryFillCount > 0 ? ` <span class="btn-count-pill">${courseStats.theoryFillCount}</span>` : ''}
-        </button>
+        ${
+          courseStats.theoryFillCount > 0
+            ? `<button type="button" class="btn btn-purple btn-sm btn-block" data-quick-action="written-drill">
+          ✍️ Examen Escrito (Teoría) <span class="btn-count-pill">${courseStats.theoryFillCount}</span>
+        </button>`
+            : ''
+        }
         <button type="button" class="btn btn-green btn-sm btn-block" data-quick-action="random-20">
           🎲 Práctica Aleatoria (20)
         </button>
@@ -899,9 +903,13 @@ function renderCoursesView() {
           </div>
 
           <div class="course-stats-row">
-            <span class="course-stat-pill">📘 ${stats.labCount} ${stats.labCount === 1 ? 'Unidad' : 'Labs'}</span>
+            <span class="course-stat-pill">📘 ${stats.labCount} ${escapeHtml(course.unitLabel || (stats.labCount === 1 ? 'Unidad' : 'Unidades'))}</span>
             <span class="course-stat-pill">❓ ${stats.totalQuestions} preg.</span>
-            <span class="course-stat-pill pill-theory">✍️ ${stats.theoryFillCount} teoría</span>
+            ${
+              stats.theoryFillCount > 0
+                ? `<span class="course-stat-pill pill-theory">✍️ ${stats.theoryFillCount} completar</span>`
+                : `<span class="course-stat-pill">📋 Opción múltiple</span>`
+            }
             ${stats.codeFillCount > 0 ? `<span class="course-stat-pill">💻 ${stats.codeFillCount} código</span>` : ''}
             ${stats.flashcardCount > 0 ? `<span class="course-stat-pill">🃏 ${stats.flashcardCount} cartas</span>` : ''}
           </div>

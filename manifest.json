@@ -1,7 +1,7 @@
 {
-  "name": "EstudiaPue — IA Unidad III",
+  "name": "EstudiaPue — Plataforma Multi-Curso",
   "short_name": "EstudiaPue",
-  "description": "PWA gamificada estilo Duolingo para dominar IA Unidad III: Prompt Engineering, LangChain LCEL, Chatbots y Agentes con Tool Calling.",
+  "description": "PWA gamificada estilo Duolingo para estudiar Inteligencia Artificial, Sistemas Operativos, SO 2 U3 y Desafíos del Perú.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
@@ -84,7 +84,7 @@
     {
       "name": "Flashcards 3D",
       "short_name": "Flashcards",
-      "description": "Repasa conceptos clave de IA Unidad III con tarjetas 3D",
+      "description": "Repasa conceptos clave de tus cursos con tarjetas 3D",
       "url": "/?mode=flashcards",
       "icons": [
         {

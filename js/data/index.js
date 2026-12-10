@@ -6,6 +6,10 @@ import { LAB1_DATA } from './lab1.js';
 import { LAB2_DATA } from './lab2.js';
 import { LAB3_DATA } from './lab3.js';
 import { LAB5_DATA } from './lab5.js';
+import { SO_COURSE_LABS } from './so.js';
+import { SO_U3_COURSE_LABS } from './so_u3.js';
+import { DS_COURSE_LABS } from './ds.js';
+import { DS3_COURSE_LABS } from './ds3.js';
 import { Storage } from '../storage.js';
 
 export const DEFAULT_COURSE_ID = 'ia-u3';
@@ -21,12 +25,70 @@ export const BUILT_IN_COURSES = [
     title: 'Inteligencia Artificial',
     subtitle: 'Unidad III · LLMs, LangChain y Agentes',
     shortLabel: 'IA · Unidad III',
+    mobileLabel: 'IA · U3',
     icon: '🤖',
-    color: '#58cc02',
-    colorDark: '#46a302',
+    color: '#ce82ff',
+    colorDark: '#a560e8',
     tag: '4 Labs Colab',
+    unitLabel: 'Labs',
     isBuiltIn: true,
     labs: [LAB1_DATA, LAB2_DATA, LAB3_DATA, LAB5_DATA],
+  },
+  {
+    id: 'so',
+    title: 'Sistemas Operativos',
+    subtitle: 'DRBD, Docker, Samba, NFS, DNS, Keepalived y más',
+    shortLabel: 'Sist. Operativos',
+    mobileLabel: 'SO',
+    icon: '🖥️',
+    color: '#58cc02',
+    colorDark: '#46a302',
+    tag: '2 Partes',
+    unitLabel: 'Partes',
+    isBuiltIn: true,
+    labs: SO_COURSE_LABS,
+  },
+  {
+    id: 'so-u3',
+    title: 'Sistemas Operativos 2 · U3',
+    subtitle: 'Proxy, Firewall, FTP, Web, Correo, Base de Datos y más',
+    shortLabel: 'SO 2 · Unidad III',
+    mobileLabel: 'SO2 · U3',
+    icon: '🧰',
+    color: '#ff9600',
+    colorDark: '#d97e00',
+    tag: '2 Partes',
+    unitLabel: 'Partes',
+    isBuiltIn: true,
+    labs: SO_U3_COURSE_LABS,
+  },
+  {
+    id: 'ds',
+    title: 'Desafíos del Perú',
+    subtitle: 'Economía, Estado, Constitución, Delitos y más',
+    shortLabel: 'Desafíos del Perú',
+    mobileLabel: 'Desafíos',
+    icon: '🇵🇪',
+    color: '#1cb0f6',
+    colorDark: '#1899d6',
+    tag: '2 Bloques',
+    unitLabel: 'Bloques',
+    isBuiltIn: true,
+    labs: DS_COURSE_LABS,
+  },
+  {
+    id: 'ds3',
+    title: 'Desafíos del Perú · U3',
+    subtitle: 'Consumidor, TLC, INDECOPI, OSIPTEL y más',
+    shortLabel: 'Desafíos · U3',
+    mobileLabel: 'Desaf. U3',
+    icon: '📜',
+    color: '#ffc800',
+    colorDark: '#d9a400',
+    tag: '2 Bloques',
+    unitLabel: 'Bloques',
+    isBuiltIn: true,
+    labs: DS3_COURSE_LABS,
   },
 ];
 
