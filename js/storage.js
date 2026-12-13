@@ -97,6 +97,7 @@ function createDefaultState() {
     flashcards: {},
     achievements: [],
     history: [],
+    activityDates: {},
     customPacks: [],
     stats: {
       sessionsCompleted: 0,
@@ -174,6 +175,7 @@ class StorageEngine {
       flashcards: raw.flashcards && typeof raw.flashcards === 'object' ? { ...raw.flashcards } : {},
       achievements: Array.isArray(raw.achievements) ? [...new Set(raw.achievements)] : [],
       history: Array.isArray(raw.history) ? raw.history.slice(0, 30) : [],
+      activityDates: {},
       customPacks: Array.isArray(raw.customPacks) ? [...raw.customPacks] : [],
       stats: {
         ...def.stats,
@@ -195,6 +197,32 @@ class StorageEngine {
       typeof merged.settings.activeCourseId === 'string' && merged.settings.activeCourseId.trim()
         ? merged.settings.activeCourseId.trim()
         : 'ia-u3';
+
+    if (raw.activityDates && typeof raw.activityDates === 'object' && !Array.isArray(raw.activityDates)) {
+      for (const [dateKey, count] of Object.entries(raw.activityDates)) {
+        if (/^\d{4}-\d{2}-\d{2}$/.test(dateKey)) {
+          const n = Math.max(0, Math.floor(Number(count) || 0));
+          if (n > 0) merged.activityDates[dateKey] = n;
+        }
+      }
+    }
+
+    if (Object.keys(merged.activityDates).length === 0) {
+      for (const entry of merged.history) {
+        if (!entry || !entry.date) continue;
+        const parsedDate = new Date(entry.date);
+        if (Number.isNaN(parsedDate.getTime())) continue;
+        const key = getLocalDateStr(parsedDate);
+        const weight = Math.max(1, Number(entry.total) || 1);
+        merged.activityDates[key] = (merged.activityDates[key] || 0) + weight;
+      }
+      if (merged.lastActiveDate && /^\d{4}-\d{2}-\d{2}$/.test(merged.lastActiveDate)) {
+        merged.activityDates[merged.lastActiveDate] = Math.max(
+          1,
+          merged.activityDates[merged.lastActiveDate] || 0
+        );
+      }
+    }
 
     return merged;
   }
@@ -487,6 +515,12 @@ class StorageEngine {
       this._state.stats.labsPracticed.push(inferredLabId);
     }
 
+    const todayKey = getLocalDateStr();
+    if (!this._state.activityDates || typeof this._state.activityDates !== 'object') {
+      this._state.activityDates = {};
+    }
+    this._state.activityDates[todayKey] = (this._state.activityDates[todayKey] || 0) + 1;
+
     this._touchDailyActivity(xpEarned);
     const newlyUnlocked = this._checkAchievements();
     this.save();
@@ -554,6 +588,11 @@ class StorageEngine {
     }
 
     // Touch daily activity (only adds optional completion bonusXp to avoid double-counting per-answer XP)
+    const todayKey = getLocalDateStr();
+    if (!this._state.activityDates || typeof this._state.activityDates !== 'object') {
+      this._state.activityDates = {};
+    }
+    this._state.activityDates[todayKey] = (this._state.activityDates[todayKey] || 0) + 1;
     this._touchDailyActivity(Math.max(0, Number(bonusXp) || 0));
 
     const newlyUnlocked = this._checkAchievements({ session: entry });

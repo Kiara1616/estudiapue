@@ -8,14 +8,15 @@
     name="description"
     content="PWA gamificada estilo Duolingo con 5 cursos universitarios: Inteligencia Artificial (U3), Sistemas Operativos, SO 2 U3 y Desafíos del Perú."
   />
-  <meta name="theme-color" content="#58cc02" />
+  <meta name="theme-color" content="#ff5a36" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="EstudiaPue" />
 
   <link rel="manifest" href="manifest.json" />
-  <link rel="icon" type="image/svg+xml" href="icons/favicon.svg" />
-  <link rel="apple-touch-icon" href="icons/icon-192.png" />
+  <link rel="icon" type="image/png" href="icons/favicon-fox.png?v=2" />
+  <link rel="shortcut icon" type="image/png" href="icons/favicon-fox.png?v=2" />
+  <link rel="apple-touch-icon" href="icons/icon-192.png?v=2" />
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -45,63 +46,55 @@
     <!-- ==================== LEFT NAVIGATION RAIL (DESKTOP) ==================== -->
     <aside class="nav-rail" aria-label="Navegación principal">
       <button type="button" class="brand-btn" data-nav="courses" aria-label="Volver a Mis Cursos">
+        <span class="brand-wordmark">ESTUDIAPUE</span>
         <span class="brand-mascot" id="brandMascotDesktop"></span>
-        <span class="brand-text">
-          <span class="brand-name">EstudiaPue</span>
-          <span class="brand-sub" id="brandCourseSub">IA · Unidad III</span>
-        </span>
       </button>
 
-      <button type="button" class="course-switcher-pill" id="desktopCoursePill" data-nav="courses" title="Volver a Mis Cursos o cambiar materia">
-        <span class="course-switcher-back" aria-hidden="true">←</span>
-        <span class="course-switcher-icon" id="desktopCourseIcon" aria-hidden="true">🤖</span>
-        <span class="course-switcher-text" id="desktopCourseName">Inteligencia Artificial</span>
-      </button>
+      <div class="rail-course-wrap" id="desktopCourseWrap">
+        <button
+          type="button"
+          class="rail-course-pill"
+          id="desktopCoursePill"
+          data-toggle-course-menu="desktop"
+          aria-haspopup="listbox"
+          aria-expanded="false"
+          title="Cambiar curso"
+        >
+          <span class="rail-course-icon" id="desktopCourseIcon" aria-hidden="true">🤖</span>
+          <span class="rail-course-name" id="desktopCourseName">Inteligencia Artificial</span>
+          <span class="rail-course-chev" aria-hidden="true">▾</span>
+        </button>
+        <div class="course-dropdown hidden" id="desktopCourseMenu" role="listbox" aria-label="Seleccionar curso"></div>
+      </div>
 
       <nav class="rail-nav">
         <button type="button" class="nav-item active" data-nav="path">
-          <span class="nav-icon" aria-hidden="true">🗺️</span>
-          <span class="nav-label">Ruta</span>
-        </button>
-        <button type="button" class="nav-item" data-nav="rapid">
-          <span class="nav-icon" aria-hidden="true">⚡</span>
-          <span class="nav-label">Modo Rápido</span>
+          <span class="nav-icon" aria-hidden="true">🏠</span>
+          <span class="nav-label">Inicio</span>
         </button>
         <button type="button" class="nav-item" data-nav="exam">
           <span class="nav-icon" aria-hidden="true">📝</span>
           <span class="nav-label">Simulacro</span>
+        </button>
+        <button type="button" class="nav-item" data-nav="rapid">
+          <span class="nav-icon" aria-hidden="true">⚡</span>
+          <span class="nav-label">Modo Rápido</span>
         </button>
         <button type="button" class="nav-item" data-nav="mistakes">
           <span class="nav-icon" aria-hidden="true">🩹</span>
           <span class="nav-label">Errores</span>
           <span class="nav-badge hidden" id="navMistakesBadge">0</span>
         </button>
-        <button type="button" class="nav-item" data-nav="flashcards">
-          <span class="nav-icon" aria-hidden="true">🃏</span>
-          <span class="nav-label">Flashcards 3D</span>
-        </button>
-        <button type="button" class="nav-item" data-nav="cheatsheet">
-          <span class="nav-icon" aria-hidden="true">📖</span>
-          <span class="nav-label">Guía Rápida</span>
-        </button>
         <button type="button" class="nav-item" data-nav="profile">
-          <span class="nav-icon" aria-hidden="true">🏆</span>
+          <span class="nav-icon" aria-hidden="true">👤</span>
           <span class="nav-label">Perfil</span>
         </button>
       </nav>
 
-      <div class="rail-footer" aria-label="Preferencias rápidas">
-        <button type="button" class="rail-util-icon-btn" id="btnThemeDesktop" title="Cambiar tema claro/oscuro" aria-label="Cambiar tema">
-          <span class="util-icon" id="themeIconDesktop">🌙</span>
-        </button>
-        <button type="button" class="rail-util-icon-btn" id="btnSoundDesktop" title="Activar o silenciar sonidos" aria-label="Alternar sonido">
-          <span class="util-icon" id="soundIconDesktop">🔊</span>
-        </button>
-        <button type="button" class="rail-util-icon-btn" id="btnHeartsDesktop" title="Alternar modo desafío con 5 vidas" aria-label="Alternar modo vidas">
-          <span class="util-icon" id="heartsIconDesktop">❤️</span>
-        </button>
-        <button type="button" class="rail-util-icon-btn" id="btnStrictDesktop" title="Modo Escrito estricto (ocultar fichas en completar)" aria-label="Alternar modo escrito estricto">
-          <span class="util-icon" id="strictIconDesktop">✍️</span>
+      <div class="rail-footer" aria-label="Ajustes">
+        <button type="button" class="rail-footer-btn" id="btnOpenSettings" data-open-settings aria-label="Abrir ajustes">
+          <span aria-hidden="true">⚙️</span>
+          <span>Ajustes</span>
         </button>
       </div>
     </aside>
@@ -113,11 +106,23 @@
           <span class="mobile-brand-icon" id="brandMascotMobile"></span>
           <span class="mobile-brand-name">EstudiaPue</span>
         </button>
-        <button type="button" class="mobile-course-pill" id="mobileCoursePill" data-nav="courses" title="Mis Cursos — cambiar curso" aria-label="Cambiar de curso">
-          <span id="mobileCourseIcon" aria-hidden="true">🤖</span>
-          <span class="mobile-course-label" id="mobileCourseName">IA · U3</span>
-          <span aria-hidden="true">▾</span>
-        </button>
+        <div class="mobile-course-wrap" id="mobileCourseWrap">
+          <button
+            type="button"
+            class="mobile-course-pill"
+            id="mobileCoursePill"
+            data-toggle-course-menu="mobile"
+            aria-haspopup="listbox"
+            aria-expanded="false"
+            title="Cambiar de curso"
+            aria-label="Cambiar de curso"
+          >
+            <span id="mobileCourseIcon" aria-hidden="true">🤖</span>
+            <span class="mobile-course-label" id="mobileCourseName">IA · U3</span>
+            <span class="mobile-course-chev" aria-hidden="true">▾</span>
+          </button>
+          <div class="course-dropdown course-dropdown-mobile hidden" id="mobileCourseMenu" role="listbox" aria-label="Seleccionar curso"></div>
+        </div>
       </div>
 
       <div class="mobile-pills">
@@ -167,8 +172,8 @@
     <!-- ==================== MOBILE FIXED BOTTOM TAB BAR ==================== -->
     <nav class="mobile-tabbar" aria-label="Navegación móvil">
       <button type="button" class="tab-item active" data-nav="path">
-        <span class="tab-icon" aria-hidden="true">🗺️</span>
-        <span class="tab-label">Ruta</span>
+        <span class="tab-icon" aria-hidden="true">🏠</span>
+        <span class="tab-label">Inicio</span>
       </button>
       <button type="button" class="tab-item" data-nav="rapid">
         <span class="tab-icon" aria-hidden="true">⚡</span>
@@ -176,7 +181,7 @@
       </button>
       <button type="button" class="tab-item" data-nav="exam">
         <span class="tab-icon" aria-hidden="true">📝</span>
-        <span class="tab-label">Examen</span>
+        <span class="tab-label">Simulacro</span>
       </button>
       <button type="button" class="tab-item" data-nav="mistakes">
         <span class="tab-icon-wrap">
@@ -185,12 +190,8 @@
         </span>
         <span class="tab-label">Errores</span>
       </button>
-      <button type="button" class="tab-item" data-nav="flashcards">
-        <span class="tab-icon" aria-hidden="true">🃏</span>
-        <span class="tab-label">Cartas</span>
-      </button>
       <button type="button" class="tab-item" data-nav="profile">
-        <span class="tab-icon" aria-hidden="true">🏆</span>
+        <span class="tab-icon" aria-hidden="true">👤</span>
         <span class="tab-label">Perfil</span>
       </button>
     </nav>

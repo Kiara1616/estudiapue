@@ -1,4 +1,4 @@
-const CACHE_NAME = 'estudiapue-v6';
+const CACHE_NAME = 'estudiapue-v8';
 
 const PRECACHE_URLS = [
   '/',
@@ -18,9 +18,11 @@ const PRECACHE_URLS = [
   '/js/data/ds.js',
   '/js/data/ds3.js',
   '/manifest.json',
-  '/icons/favicon.svg',
+  '/icons/favicon-fox.png',
   '/icons/icon-192.png',
   '/icons/icon-512.png',
+  '/icons/mascot-fox.png',
+  '/icons/mascot-fox-face.png',
 ];
 
 self.addEventListener('install', (event) => {

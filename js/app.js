@@ -179,135 +179,30 @@ function renderCodeBlock(code, { copyable = false, label = 'Python · LangChain'
 }
 
 /**
- * Reactive SVG Mascot: MichiPue (Kawaii Cat: happy | excited | thinking | oops)
+ * Reactive 3D Fox Mascot: EstudiaPue Fox (happy | excited | thinking | oops)
+ * Pass `{ face: true }` for the cropped head close-up used next to the ESTUDIAPUE wordmark.
  */
-export function renderPueBot(mood = 'happy', size = 64) {
-  const animClass =
-    mood === 'excited'
-      ? 'puebot-excited'
-      : mood === 'oops'
-        ? 'puebot-oops'
-        : 'puebot-float';
-
-  const furFill = mood === 'oops' ? '#ffb84d' : '#ffad33';
-  const furStroke = '#d97706';
-  const stripeFill = '#e07b00';
-  const earInner = '#ff8fa3';
-  const cheekFill = mood === 'oops' ? '#ff6b8b' : '#ff8fa3';
-  const collarFill = mood === 'oops' ? '#1cb0f6' : '#58cc02';
-  const collarStroke = mood === 'oops' ? '#1488c2' : '#46a302';
-
-  let eyesMarkup = `
-    <circle cx="27" cy="37" r="4.6" fill="#1e293b" />
-    <circle cx="45" cy="37" r="4.6" fill="#1e293b" />
-    <circle cx="25.5" cy="35.2" r="1.8" fill="#ffffff" />
-    <circle cx="43.5" cy="35.2" r="1.8" fill="#ffffff" />
-    <circle cx="28.6" cy="38.8" r="0.9" fill="#ffffff" opacity="0.85" />
-    <circle cx="46.6" cy="38.8" r="0.9" fill="#ffffff" opacity="0.85" />
-  `;
-  let mouthMarkup = `
-    <path d="M31.5 44.5 Q33.8 48 36 45 Q38.2 48 40.5 44.5" fill="none" stroke="#6b3410" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
-  `;
-  let extraMarkup = '';
-
-  if (mood === 'excited') {
-    eyesMarkup = `
-      <path d="M22.5 38 Q27 31.5 31.5 38" fill="none" stroke="#1e293b" stroke-width="3" stroke-linecap="round" />
-      <path d="M40.5 38 Q45 31.5 49.5 38" fill="none" stroke="#1e293b" stroke-width="3" stroke-linecap="round" />
-    `;
-    mouthMarkup = `
-      <path d="M31.5 44 Q33.8 47.2 36 44.8 Q38.2 47.2 40.5 44" fill="none" stroke="#6b3410" stroke-width="2.2" stroke-linecap="round" />
-      <path d="M33.2 45.8 Q36 51.5 38.8 45.8 Z" fill="#ff5c8a" />
-    `;
-    extraMarkup = `
-      <path d="M9 17 L11 12 L13 17 L18 19 L13 21 L11 26 L9 21 L4 19 Z" fill="#ffc800" />
-      <circle cx="62" cy="14" r="2.8" fill="#58cc02" />
-      <circle cx="64" cy="24" r="2" fill="#1cb0f6" />
-    `;
-  } else if (mood === 'thinking') {
-    eyesMarkup = `
-      <circle cx="27" cy="36.5" r="4.5" fill="#1e293b" />
-      <circle cx="45" cy="36.5" r="4.5" fill="#1e293b" />
-      <circle cx="28.6" cy="34.8" r="1.7" fill="#ffffff" />
-      <circle cx="46.6" cy="34.8" r="1.7" fill="#ffffff" />
-      <line x1="22" y1="29.5" x2="31" y2="30.5" stroke="#92400e" stroke-width="2.2" stroke-linecap="round" />
-      <line x1="41" y1="30.5" x2="50" y2="28" stroke="#92400e" stroke-width="2.2" stroke-linecap="round" />
-    `;
-    mouthMarkup = `
-      <path d="M33 46 Q36 44.5 39.5 46" fill="none" stroke="#6b3410" stroke-width="2.2" stroke-linecap="round" />
-    `;
-    extraMarkup = `
-      <circle cx="60" cy="17" r="3.4" fill="#1cb0f6" opacity="0.88" />
-      <circle cx="66" cy="10" r="2.1" fill="#1cb0f6" opacity="0.6" />
-    `;
-  } else if (mood === 'oops') {
-    eyesMarkup = `
-      <path d="M23 34 L30 37.5 L23 41" fill="none" stroke="#1e293b" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" />
-      <path d="M49 34 L42 37.5 L49 41" fill="none" stroke="#1e293b" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" />
-    `;
-    mouthMarkup = `
-      <ellipse cx="36" cy="46.8" rx="3.4" ry="2.8" fill="#ff5c8a" stroke="#6b3410" stroke-width="1.6" />
-    `;
-    extraMarkup = `
-      <path d="M58 24 Q61.5 18 58 13 Q54.5 18 58 24 Z" fill="#1cb0f6" />
-    `;
+export function renderPueBot(mood = 'happy', size = 64, { face = false } = {}) {
+  const safeMood = ['happy', 'excited', 'thinking', 'oops'].includes(mood) ? mood : 'happy';
+  if (face) {
+    return `<img src="icons/mascot-fox-face.png" alt="Zorro EstudiaPue" class="fox-mascot fox-face-logo" width="${size}" height="${size}" loading="eager" decoding="async" />`;
   }
-
+  let badges = '';
+  if (safeMood === 'excited') {
+    badges = `
+      <span class="fox-fx fox-fx-sparkle-1" aria-hidden="true">✨</span>
+      <span class="fox-fx fox-fx-sparkle-2" aria-hidden="true">⭐</span>
+    `;
+  } else if (safeMood === 'thinking') {
+    badges = `<span class="fox-fx fox-fx-thought" aria-hidden="true">💭</span>`;
+  } else if (safeMood === 'oops') {
+    badges = `<span class="fox-fx fox-fx-sweat" aria-hidden="true">💧</span>`;
+  }
   return `
-    <svg class="puebot-svg ${animClass}" width="${size}" height="${size}" viewBox="0 0 72 72" aria-hidden="true">
-      ${extraMarkup}
-      <!-- Cute curled tail -->
-      <path d="M56 54 Q67 52 66 40 Q65.5 34 61 35" fill="none" stroke="${furFill}" stroke-width="6" stroke-linecap="round" />
-      <path d="M56 54 Q67 52 66 40 Q65.5 34 61 35" fill="none" stroke="${furStroke}" stroke-width="2" stroke-linecap="round" opacity="0.45" />
-
-      <!-- Pointy Cat Ears -->
-      <path d="M16 32 L13 11 L30 20 Z" fill="${furFill}" stroke="${furStroke}" stroke-width="2.6" stroke-linejoin="round" />
-      <path d="M56 32 L59 11 L42 20 Z" fill="${furFill}" stroke="${furStroke}" stroke-width="2.6" stroke-linejoin="round" />
-      <path d="M18.5 28 L16.8 15.8 L26.8 21.5 Z" fill="${earInner}" />
-      <path d="M53.5 28 L55.2 15.8 L45.2 21.5 Z" fill="${earInner}" />
-
-      <!-- Round Cat Head -->
-      <ellipse cx="36" cy="39" rx="23.5" ry="20.5" fill="${furFill}" stroke="${furStroke}" stroke-width="2.6" />
-
-      <!-- Forehead Tabby Stripes -->
-      <path d="M36 19.5 L36 26 M30.5 20.8 L32 26 M41.5 20.8 L40 26" stroke="${stripeFill}" stroke-width="2.6" stroke-linecap="round" />
-
-      <!-- Soft Cream Muzzle -->
-      <ellipse cx="36" cy="45.5" rx="11.5" ry="7.8" fill="#fff4dc" />
-
-      <!-- Rosy Cheeks -->
-      <ellipse cx="20.5" cy="43.5" rx="3.8" ry="2.3" fill="${cheekFill}" opacity="0.65" />
-      <ellipse cx="51.5" cy="43.5" rx="3.8" ry="2.3" fill="${cheekFill}" opacity="0.65" />
-
-      <!-- Whiskers -->
-      <g stroke="#92400e" stroke-width="1.8" stroke-linecap="round" opacity="0.78">
-        <line x1="8" y1="39.5" x2="17" y2="41" />
-        <line x1="7" y1="44" x2="16.5" y2="44" />
-        <line x1="9" y1="48.5" x2="17.5" y2="46.8" />
-        <line x1="64" y1="39.5" x2="55" y2="41" />
-        <line x1="65" y1="44" x2="55.5" y2="44" />
-        <line x1="63" y1="48.5" x2="54.5" y2="46.8" />
-      </g>
-
-      <!-- Eyes -->
-      ${eyesMarkup}
-
-      <!-- Cute Pink Triangle Nose -->
-      <path d="M33.2 41.2 L38.8 41.2 L36 44.3 Z" fill="#ff5c8a" stroke="#d9386a" stroke-width="1" stroke-linejoin="round" />
-
-      <!-- Mouth -->
-      ${mouthMarkup}
-
-      <!-- EstudiaPue Green Collar & Golden Bell -->
-      <path d="M21 56 Q36 62 51 56" fill="none" stroke="${collarStroke}" stroke-width="6.5" stroke-linecap="round" />
-      <path d="M21 55.5 Q36 61.5 51 55.5" fill="none" stroke="${collarFill}" stroke-width="4.5" stroke-linecap="round" />
-      <circle cx="36" cy="61.5" r="4.6" fill="#ffc800" stroke="#cc8800" stroke-width="1.8" />
-      <circle cx="36" cy="62.2" r="1.2" fill="#92400e" />
-
-      <!-- Little Cat Paws -->
-      <ellipse cx="25" cy="63.5" rx="4.6" ry="3.2" fill="#fff4dc" stroke="${furStroke}" stroke-width="2" />
-      <ellipse cx="47" cy="63.5" rx="4.6" ry="3.2" fill="#fff4dc" stroke="${furStroke}" stroke-width="2" />
-    </svg>
+    <span class="fox-stage fox-stage-${safeMood}" style="--fox-size:${size}px">
+      <img src="icons/mascot-fox.png" alt="Zorro EstudiaPue" class="fox-mascot fox-mood-${safeMood}" width="${size}" height="${size}" loading="eager" decoding="async" />
+      ${badges}
+    </span>
   `;
 }
 
@@ -395,7 +290,9 @@ function closeModal() {
 
 const AppState = {
   currentView: 'path',
-  pathScope: 'all',
+  pathScope: null, // null -> auto-select first/recommended unit; 'all' -> all units; or specific lab.id
+  pathDropdownOpen: false,
+  quickStudyOpen: false,
 
   lesson: null,
   results: null,
@@ -417,6 +314,7 @@ const AppState = {
 
   exam: {
     phase: 'config', // 'config' | 'active' | 'report'
+    customizeOpen: false,
     format: null, // null -> auto ('written-theory' if available else 'mixed'); or 'written-theory' | 'written-code' | 'mixed'
     scope: 'all',
     length: 15,
@@ -461,57 +359,92 @@ function applySettingsToDom() {
 
   const metaTheme = document.querySelector('meta[name="theme-color"]');
   if (metaTheme) {
-    metaTheme.setAttribute('content', settings.theme === 'dark' ? '#131f24' : '#58cc02');
+    metaTheme.setAttribute('content', settings.theme === 'dark' ? '#0f172a' : '#ff5a36');
   }
 
   const isDark = settings.theme === 'dark';
   const themeIcon = isDark ? '☀️' : '🌙';
-  const themeLabel = isDark ? 'Modo claro' : 'Modo oscuro';
+  const soundIcon = settings.sound ? '🔊' : '🔇';
 
   const setTxt = (id, txt) => {
     const el = document.getElementById(id);
     if (el) el.textContent = txt;
   };
 
-  setTxt('themeIconDesktop', themeIcon);
-  setTxt('themeLabelDesktop', themeLabel);
   setTxt('btnThemeMobile', themeIcon);
-
-  const soundIcon = settings.sound ? '🔊' : '🔇';
-  setTxt('soundIconDesktop', soundIcon);
-  setTxt('soundLabelDesktop', settings.sound ? 'Sonido ON' : 'Silencio');
   setTxt('btnSoundMobile', soundIcon);
-
-  const btnThemeDesktop = document.getElementById('btnThemeDesktop');
-  if (btnThemeDesktop) btnThemeDesktop.title = themeLabel;
-  const btnSoundDesktop = document.getElementById('btnSoundDesktop');
-  if (btnSoundDesktop) btnSoundDesktop.title = settings.sound ? 'Sonido activado (clic para silenciar)' : 'Silenciado (clic para activar)';
-
-  const heartsTxt = settings.heartsMode ? 'Vidas: 5 (Desafío)' : 'Vidas: ∞ (Práctica)';
-  setTxt('heartsLabelDesktop', heartsTxt);
   setTxt('mobHearts', settings.heartsMode ? '5' : '∞');
 
-  const btnHeartsDesktop = document.getElementById('btnHeartsDesktop');
-  if (btnHeartsDesktop) {
-    btnHeartsDesktop.classList.toggle('active-mode', settings.heartsMode);
-    btnHeartsDesktop.title = heartsTxt;
-  }
   const btnHeartsMobile = document.getElementById('btnHeartsMobile');
   if (btnHeartsMobile) btnHeartsMobile.classList.toggle('active-mode', settings.heartsMode);
 
-  const strictTxt = settings.strictWritten ? 'Modo Escrito: Sin fichas (ON)' : 'Modo Escrito: Fichas visibles (OFF)';
-  setTxt('strictLabelDesktop', strictTxt);
-  const btnStrictDesktop = document.getElementById('btnStrictDesktop');
-  if (btnStrictDesktop) {
-    btnStrictDesktop.classList.toggle('active-strict', settings.strictWritten);
-    btnStrictDesktop.title = strictTxt;
-  }
+  // Sync Settings modal if currently open
+  renderSettingsModalContent();
+}
 
-  // Keep Courses Hub topbar icons in sync if open
-  const hubTheme = document.getElementById('btnThemeHub');
-  if (hubTheme) hubTheme.textContent = themeIcon;
-  const hubSound = document.getElementById('btnSoundHub');
-  if (hubSound) hubSound.textContent = soundIcon;
+function renderSettingsModalContent() {
+  const body = document.getElementById('settingsModalBody');
+  if (!body) return;
+  const s = Storage.getSettings();
+  const isDark = s.theme === 'dark';
+
+  body.innerHTML = `
+    <div class="settings-list">
+      <div class="settings-row">
+        <div class="settings-row-info">
+          <div class="settings-row-title">${isDark ? '☀️' : '🌙'} Tema visual</div>
+          <div class="settings-row-sub">Alterna entre el fondo papel claro y el modo oscuro.</div>
+        </div>
+        <button type="button" class="settings-pill-btn ${isDark ? 'is-on' : ''}" data-toggle-theme>
+          ${isDark ? 'Oscuro' : 'Claro'}
+        </button>
+      </div>
+
+      <div class="settings-row">
+        <div class="settings-row-info">
+          <div class="settings-row-title">${s.sound ? '🔊' : '🔇'} Efectos de sonido</div>
+          <div class="settings-row-sub">Sonidos suaves al acertar, fallar o completar lecciones.</div>
+        </div>
+        <button type="button" class="settings-pill-btn ${s.sound ? 'is-on' : ''}" data-toggle-sound>
+          ${s.sound ? 'ON' : 'OFF'}
+        </button>
+      </div>
+
+      <div class="settings-row">
+        <div class="settings-row-info">
+          <div class="settings-row-title">❤️ Modo Desafío (Vidas)</div>
+          <div class="settings-row-sub">Practica con 5 vidas por lección o con vidas infinitas.</div>
+        </div>
+        <button type="button" class="settings-pill-btn ${s.heartsMode ? 'is-on' : ''}" data-toggle-hearts>
+          ${s.heartsMode ? '5 vidas' : '∞ Infinitas'}
+        </button>
+      </div>
+
+      <div class="settings-row">
+        <div class="settings-row-info">
+          <div class="settings-row-title">✍️ Modo Escrito (sin fichas)</div>
+          <div class="settings-row-sub">Oculta el banco de palabras en preguntas de completar.</div>
+        </div>
+        <button type="button" class="settings-pill-btn ${s.strictWritten ? 'is-on' : ''}" data-toggle-strict>
+          ${s.strictWritten ? 'ON' : 'OFF'}
+        </button>
+      </div>
+    </div>
+
+    <div class="settings-data-row">
+      <button type="button" class="btn btn-surface btn-sm" data-export-progress>⬇️ Exportar progreso JSON</button>
+      <button type="button" class="btn btn-surface btn-sm" data-import-progress>⬆️ Importar progreso JSON</button>
+    </div>
+  `;
+}
+
+function openSettingsModal() {
+  openModal({
+    title: '⚙️ Ajustes',
+    bodyHtml: '<div id="settingsModalBody"></div>',
+    actions: [{ label: 'Listo', cls: 'btn-coral' }],
+  });
+  renderSettingsModalContent();
 }
 
 function syncCourseChrome() {
@@ -519,13 +452,11 @@ function syncCourseChrome() {
   if (!course) return;
 
   const shortLabel = course.shortLabel || course.subtitle || course.title;
-  const subEl = document.getElementById('brandCourseSub');
-  if (subEl) subEl.textContent = shortLabel;
 
   const deskIcon = document.getElementById('desktopCourseIcon');
   const deskName = document.getElementById('desktopCourseName');
   if (deskIcon) deskIcon.textContent = course.icon || '📚';
-  if (deskName) deskName.textContent = course.title;
+  if (deskName) deskName.textContent = course.title || shortLabel;
 
   const mobIcon = document.getElementById('mobileCourseIcon');
   const mobName = document.getElementById('mobileCourseName');
@@ -542,15 +473,87 @@ function syncCourseChrome() {
   document.title = `EstudiaPue — ${course.title}`;
 }
 
+function buildCourseMenuHtml() {
+  const courses = getAllCourses();
+  const activeId = Storage.getActiveCourseId();
+  const items = courses
+    .map((c) => {
+      const stats = getCourseStats(c.id);
+      const prog = Storage.getCourseProgress(c);
+      const isCur = c.id === activeId;
+      return `
+        <button
+          type="button"
+          class="course-menu-item ${isCur ? 'is-active' : ''}"
+          role="option"
+          aria-selected="${isCur ? 'true' : 'false'}"
+          data-quick-switch-course="${escapeHtml(c.id)}"
+        >
+          <span class="course-menu-icon" aria-hidden="true">${escapeHtml(c.icon || '📚')}</span>
+          <span class="course-menu-body">
+            <span class="course-menu-title">${escapeHtml(c.title)}</span>
+            <span class="course-menu-meta">${stats.totalQuestions} preg. · ${prog.percent}% dominado</span>
+          </span>
+          ${isCur ? '<span class="course-menu-check" aria-hidden="true">✓</span>' : ''}
+        </button>
+      `;
+    })
+    .join('');
+
+  return `
+    <div class="course-menu-header">CAMBIAR CURSO</div>
+    <div class="course-menu-list">${items}</div>
+    <div class="course-menu-divider"></div>
+    <button type="button" class="course-menu-item course-menu-manage" data-nav="courses">
+      <span class="course-menu-icon" aria-hidden="true">📚</span>
+      <span class="course-menu-body">
+        <span class="course-menu-title">Ver todos / Importar JSON</span>
+      </span>
+    </button>
+  `;
+}
+
+function closeCourseMenus() {
+  for (const which of ['desktop', 'mobile']) {
+    const menu = document.getElementById(which === 'desktop' ? 'desktopCourseMenu' : 'mobileCourseMenu');
+    const pill = document.getElementById(which === 'desktop' ? 'desktopCoursePill' : 'mobileCoursePill');
+    if (menu) menu.classList.add('hidden');
+    if (pill) {
+      pill.classList.remove('is-open');
+      pill.setAttribute('aria-expanded', 'false');
+    }
+  }
+}
+
+function toggleCourseMenu(which) {
+  const menuId = which === 'desktop' ? 'desktopCourseMenu' : 'mobileCourseMenu';
+  const pillId = which === 'desktop' ? 'desktopCoursePill' : 'mobileCoursePill';
+  const menu = document.getElementById(menuId);
+  const pill = document.getElementById(pillId);
+  if (!menu || !pill) return;
+
+  const wasOpen = !menu.classList.contains('hidden');
+  closeCourseMenus();
+  if (!wasOpen) {
+    menu.innerHTML = buildCourseMenuHtml();
+    menu.classList.remove('hidden');
+    pill.classList.add('is-open');
+    pill.setAttribute('aria-expanded', 'true');
+  }
+}
+
 function selectCourse(courseId, { goToPath = true, silent = false } = {}) {
   const target = getCourseById(courseId) || getAllCourses()[0];
   if (!target) return;
 
   Storage.setActiveCourseId(target.id);
-  AppState.pathScope = 'all';
+  AppState.pathScope = null;
+  AppState.pathDropdownOpen = false;
+  AppState.quickStudyOpen = false;
   AppState.rapid.lab = 'all';
   AppState.exam.scope = 'all';
   AppState.exam.format = null;
+  AppState.exam.customizeOpen = false;
   if (AppState.exam.phase === 'active') {
     stopExamTimer();
     AppState.exam.phase = 'config';
@@ -603,131 +606,103 @@ function renderSidebarStats() {
   const state = Storage.getState();
   const settings = state.settings;
   const rankProg = Storage.getNextRankProgress();
-  const courseId = getActiveCourseId();
+  const course = getCurrentCourse();
+  const courseId = course?.id || DEFAULT_COURSE_ID;
   const mistakesCount = getActiveCourseMistakeIds().length;
   const courseStats = getCourseStats(courseId);
 
   const dailyGoal = settings.dailyGoal || 100;
   const dailyXp = state.dailyXp || 0;
   const dailyPct = Math.min(100, Math.round((dailyXp / dailyGoal) * 100));
-  const radius = 27;
-  const circumference = 2 * Math.PI * radius;
-  const dashOffset = circumference * (1 - dailyPct / 100);
+
+  const hasTheoryFill = courseStats.theoryFillCount > 0;
+  const primaryKicker = hasTheoryFill ? '✍️ EXAMEN ESCRITO' : '🎯 PRÁCTICA RÁPIDA';
+  const primaryTitle = hasTheoryFill
+    ? '¡Practica sin fichas!'
+    : mistakesCount > 0
+      ? '¡Refuerza tus errores!'
+      : '¡Entrena al instante!';
+  const primarySub = hasTheoryFill
+    ? `${courseStats.theoryFillCount} preguntas de teoría pura para completar.`
+    : mistakesCount > 0
+      ? `${mistakesCount} ${mistakesCount === 1 ? 'pregunta pendiente' : 'preguntas pendientes'} en tu cola de errores.`
+      : 'Sesión rápida de 20 preguntas aleatorias del curso.';
+  const primaryAction = hasTheoryFill
+    ? 'written-drill'
+    : mistakesCount > 0
+      ? 'practice-mistakes'
+      : 'random-20';
 
   container.innerHTML = `
-    <div class="stat-pills-row">
-      <div class="rail-stat-chip ${state.streak > 0 ? 'streak-on' : ''}" title="Racha de días seguidos">
-        <span class="chip-val">🔥 ${state.streak || 0}</span>
-        <span class="chip-lbl">Racha</span>
+    <div class="rail-top-strip">
+      <div class="rail-inline-stats">
+        <span class="rail-inline-stat ${state.streak > 0 ? 'is-streak' : ''}" title="Racha diaria">
+          🔥 <strong>${state.streak || 0}</strong>
+        </span>
+        <span class="rail-inline-stat is-xp" title="XP Total">
+          ⚡ <strong>${state.xp || 0}</strong>
+        </span>
+        <button
+          type="button"
+          class="rail-inline-stat rail-inline-heart ${settings.heartsMode ? 'is-challenge' : ''}"
+          data-toggle-hearts
+          title="${settings.heartsMode ? 'Modo Desafío: 5 vidas (clic para infinitas)' : 'Práctica infinita (clic para 5 vidas)'}"
+        >
+          ❤️ <strong>${settings.heartsMode ? '5' : '∞'}</strong>
+        </button>
       </div>
-      <div class="rail-stat-chip xp-chip" title="Experiencia acumulada">
-        <span class="chip-val">⚡ ${state.xp || 0}</span>
-        <span class="chip-lbl">XP Total</span>
-      </div>
-      <button type="button" class="rail-stat-chip ${settings.heartsMode ? 'hearts-active' : ''}" data-toggle-hearts title="Cambiar entre 5 vidas o práctica infinita">
-        <span class="chip-val">❤️ ${settings.heartsMode ? '5' : '∞'}</span>
-        <span class="chip-lbl">${settings.heartsMode ? 'Desafío' : 'Práctica'}</span>
+    </div>
+
+    <div class="rail-card rail-action-card">
+      <div class="rail-action-kicker">${primaryKicker}</div>
+      <div class="rail-action-title">${primaryTitle}</div>
+      <p class="rail-action-sub">${primarySub}</p>
+      <button type="button" class="btn btn-coral btn-block" data-quick-action="${primaryAction}">
+        PRACTICAR AHORA
       </button>
     </div>
 
-    <button
-      type="button"
-      class="rail-strict-toggle ${settings.strictWritten ? 'strict-active' : ''}"
-      data-toggle-strict
-      title="Ocultar banco de palabras en preguntas de completar (simula examen escrito real)"
-      aria-pressed="${settings.strictWritten ? 'true' : 'false'}"
-    >
-      <span class="strict-toggle-left">
-        <span aria-hidden="true">✍️</span>
-        <span>Modo Escrito (sin fichas)</span>
-      </span>
-      <span class="strict-toggle-pill">${settings.strictWritten ? 'ON' : 'OFF'}</span>
-    </button>
-
-    <div class="rail-card">
-      <div class="rail-card-title">
-        <span>🎯 Meta diaria</span>
-        <span style="color:var(--green-text)">${dailyPct}%</span>
-      </div>
-      <div class="daily-goal-wrap">
-        <div class="goal-ring-box">
-          <svg class="goal-ring-svg" viewBox="0 0 68 68">
-            <circle class="goal-ring-bg" cx="34" cy="34" r="${radius}" />
-            <circle class="goal-ring-fg" cx="34" cy="34" r="${radius}"
-              stroke-dasharray="${circumference.toFixed(1)}"
-              stroke-dashoffset="${dashOffset.toFixed(1)}" />
-          </svg>
-          <span class="goal-ring-pct">${dailyPct}%</span>
-        </div>
-        <div class="daily-goal-info">
-          <div class="daily-goal-nums">${dailyXp} / ${dailyGoal} XP</div>
-          <div class="daily-goal-sub">
-            ${dailyPct >= 100 ? '¡Meta diaria completada! 🌟' : `Te faltan ${Math.max(0, dailyGoal - dailyXp)} XP hoy`}
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <div class="rail-card">
-      <div class="rail-card-title">
-        <span>🏅 Tu Rango</span>
-        <span style="font-size:0.78rem;color:var(--text-muted)">${state.achievements.length}/${ACHIEVEMENTS.length} logros</span>
-      </div>
-      <div class="rank-row">
-        <span class="rank-icon-bubble" style="border-color:${rankProg.currentRank.color}">${rankProg.currentRank.icon}</span>
-        <div>
+    <div class="rail-card rail-rank-card">
+      <div class="rail-rank-head">
+        <span class="rail-rank-badge">${rankProg.currentRank.icon}</span>
+        <div class="rail-rank-info">
           <div class="rank-title">${escapeHtml(rankProg.currentRank.title)}</div>
           <div class="rank-sub">
             ${
               rankProg.isMax
-                ? '¡Nivel máximo alcanzado!'
+                ? 'Nivel máximo alcanzado'
                 : `${rankProg.xpToNext} XP para ${escapeHtml(rankProg.nextRank.title)}`
             }
           </div>
         </div>
       </div>
-      <div class="progress-track">
+      <div class="progress-track progress-slim">
         <div class="progress-fill" style="width:${rankProg.percent}%;background:${rankProg.currentRank.color}"></div>
+      </div>
+
+      <div class="rail-daily-row">
+        <span class="rail-daily-label">Meta diaria</span>
+        <span class="rail-daily-nums">${dailyXp} / ${dailyGoal} XP</span>
+      </div>
+      <div class="progress-track progress-slim">
+        <div class="progress-fill" style="width:${dailyPct}%;background:var(--green)"></div>
       </div>
     </div>
 
-    ${
-      mistakesCount > 0
-        ? `
-      <div class="rail-card" style="border-color:var(--red);background:var(--red-soft)">
-        <div class="rail-card-title" style="color:var(--red-text)">
-          <span>🩹 Cola de Errores</span>
-          <span>${mistakesCount}</span>
-        </div>
-        <p style="font-size:0.84rem;font-weight:700;margin-bottom:12px;">
-          Tienes ${mistakesCount} ${mistakesCount === 1 ? 'pregunta pendiente' : 'preguntas pendientes'} por dominar.
-        </p>
-        <button type="button" class="btn btn-red btn-sm btn-block" data-quick-action="practice-mistakes">
-          Repasar errores ahora
+    <div class="rail-card rail-tools-card">
+      <div class="rail-tools-title">Herramientas de Estudio</div>
+      <div class="rail-tools-list">
+        <button type="button" class="rail-tool-row" data-nav="flashcards">
+          <span class="rail-tool-left"><span aria-hidden="true">🃏</span> Flashcards 3D</span>
+          <span class="rail-tool-pill">${courseStats.flashcardCount}</span>
         </button>
-      </div>
-    `
-        : ''
-    }
-
-    <div class="rail-card">
-      <div class="rail-card-title"><span>⚡ Accesos Rápidos</span></div>
-      <div style="display:flex;flex-direction:column;gap:8px;">
-        ${
-          courseStats.theoryFillCount > 0
-            ? `<button type="button" class="btn btn-purple btn-sm btn-block" data-quick-action="written-drill">
-          ✍️ Examen Escrito (Teoría) <span class="btn-count-pill">${courseStats.theoryFillCount}</span>
-        </button>`
-            : ''
-        }
-        <button type="button" class="btn btn-green btn-sm btn-block" data-quick-action="random-20">
-          🎲 Práctica Aleatoria (20)
+        <button type="button" class="rail-tool-row" data-nav="cheatsheet">
+          <span class="rail-tool-left"><span aria-hidden="true">📖</span> Guía Rápida &amp; Trampas</span>
+          <span class="rail-tool-pill">${courseStats.cheatsheetCount}</span>
         </button>
-        <button type="button" class="btn btn-blue btn-sm btn-block" data-nav="exam">
-          📝 Nuevo Simulacro
-        </button>
-        <button type="button" class="btn btn-surface btn-sm btn-block" data-nav="cheatsheet">
-          📖 Guía Rápida &amp; Trampas
+        <button type="button" class="rail-tool-row" data-nav="mistakes">
+          <span class="rail-tool-left"><span aria-hidden="true">🩹</span> Cola de Errores</span>
+          <span class="rail-tool-pill ${mistakesCount > 0 ? 'is-danger' : ''}">${mistakesCount}</span>
         </button>
       </div>
     </div>
@@ -883,43 +858,40 @@ function renderCoursesView() {
       const isActive = course.id === activeCourseId;
       const stats = getCourseStats(course.id);
       const prog = Storage.getCourseProgress(course);
-      const cColor = course.color || '#58cc02';
-      const cDark = course.colorDark || darkenHex(cColor, 34);
+      const cColor = course.color || '#ff5a36';
       const canRemove = Boolean(course.isCustom && !course.isVirtualImported);
 
+      const metaParts = [
+        `${stats.totalQuestions} preg.`,
+        stats.theoryFillCount > 0
+          ? `${stats.theoryFillCount} escritas`
+          : `${stats.labCount} ${course.unitLabel || (stats.labCount === 1 ? 'unidad' : 'unidades')}`,
+      ];
+      if (stats.flashcardCount > 0) metaParts.push(`${stats.flashcardCount} cartas`);
+
       return `
-        <article class="course-card ${isActive ? 'is-active' : ''}" style="--course-color:${cColor};--course-dark:${cDark};">
+        <article class="course-card ${isActive ? 'is-active' : ''}" style="--course-color:${cColor};">
           <div class="course-card-head">
             <span class="course-icon-bubble" aria-hidden="true">${escapeHtml(course.icon || '📚')}</span>
             <div class="course-badges">
-              ${isActive ? `<span class="course-active-badge">✓ Activo</span>` : ''}
+              ${isActive ? `<span class="course-active-badge">Activo</span>` : ''}
               ${course.tag ? `<span class="course-tag-badge">${escapeHtml(course.tag)}</span>` : ''}
             </div>
           </div>
 
-          <div>
+          <div class="course-card-copy">
             <h2 class="course-card-title">${escapeHtml(course.title)}</h2>
             ${course.subtitle ? `<p class="course-card-sub">${escapeHtml(course.subtitle)}</p>` : ''}
           </div>
 
-          <div class="course-stats-row">
-            <span class="course-stat-pill">📘 ${stats.labCount} ${escapeHtml(course.unitLabel || (stats.labCount === 1 ? 'Unidad' : 'Unidades'))}</span>
-            <span class="course-stat-pill">❓ ${stats.totalQuestions} preg.</span>
-            ${
-              stats.theoryFillCount > 0
-                ? `<span class="course-stat-pill pill-theory">✍️ ${stats.theoryFillCount} completar</span>`
-                : `<span class="course-stat-pill">📋 Opción múltiple</span>`
-            }
-            ${stats.codeFillCount > 0 ? `<span class="course-stat-pill">💻 ${stats.codeFillCount} código</span>` : ''}
-            ${stats.flashcardCount > 0 ? `<span class="course-stat-pill">🃏 ${stats.flashcardCount} cartas</span>` : ''}
-          </div>
+          <div class="course-meta-line">${escapeHtml(metaParts.join(' · '))}</div>
 
-          <div>
+          <div class="course-progress-block">
             <div class="course-progress-meta">
-              <span>Dominio del curso</span>
-              <span>${prog.mastered}/${prog.total} (${prog.percent}%)</span>
+              <span>Progreso</span>
+              <span>${prog.percent}%</span>
             </div>
-            <div class="progress-track">
+            <div class="progress-track progress-slim">
               <div class="progress-fill" style="width:${prog.percent}%;background:${cColor};"></div>
             </div>
           </div>
@@ -927,10 +899,10 @@ function renderCoursesView() {
           <div class="course-card-footer">
             <button
               type="button"
-              class="btn ${isActive ? 'btn-green' : 'btn-blue'} btn-block"
+              class="btn ${isActive ? 'btn-coral' : 'btn-surface'} btn-block"
               data-select-course="${escapeHtml(course.id)}"
             >
-              ${isActive ? 'Continuar curso →' : 'Abrir curso →'}
+              Entrar →
             </button>
             ${
               canRemove
@@ -945,71 +917,45 @@ function renderCoursesView() {
 
   const addCourseCardHtml = `
     <article class="course-add-card">
-      <div class="course-add-header">
-        <span class="course-add-icon" aria-hidden="true">+</span>
-        <div>
-          <h2 class="course-card-title">Agregar nuevo curso</h2>
-          <p class="course-card-sub">Agrega Sistemas Operativos, Base de Datos, Redes o cualquier materia en minutos.</p>
-        </div>
-      </div>
-
-      <ol class="course-add-ways">
-        <li class="course-add-way">
-          <span class="course-way-num">1</span>
-          <div>
-            <strong>Al instante con JSON:</strong> descarga la plantilla de curso, llena tus unidades/preguntas y súbela aquí (se guarda en tu navegador).
-          </div>
-        </li>
-        <li class="course-add-way">
-          <span class="course-way-num">2</span>
-          <div>
-            <strong>Curso fijo en el proyecto:</strong> crea un módulo en <code class="inline-code">js/data/mi-curso.js</code> y regístralo en <code class="inline-code">BUILT_IN_COURSES</code> dentro de <code class="inline-code">js/data/index.js</code>.
-          </div>
-        </li>
-      </ol>
-
+      <div class="course-add-icon" aria-hidden="true">+</div>
+      <h2 class="course-card-title">Importar curso JSON</h2>
+      <p class="course-card-sub">Agrega cualquier materia nueva al instante desde un archivo JSON o descarga la plantilla base.</p>
       <div class="course-add-actions">
-        <button type="button" class="btn btn-surface btn-sm" style="flex:1;" data-download-course-template>
-          📥 Descargar plantilla de Curso JSON
+        <button type="button" class="btn btn-coral btn-sm btn-block" data-import-course-json>
+          📤 Importar JSON
         </button>
-        <button type="button" class="btn btn-green btn-sm" style="flex:1;" data-import-course-json>
-          📤 Importar Curso JSON
+        <button type="button" class="btn btn-surface btn-sm btn-block" data-download-course-template>
+          📥 Descargar plantilla
         </button>
       </div>
     </article>
   `;
 
   const state = Storage.getState();
-  const settings = state.settings;
-  const themeIcon = settings.theme === 'dark' ? '☀️' : '🌙';
-  const soundIcon = settings.sound ? '🔊' : '🔇';
 
   container.innerHTML = `
     <header class="courses-hub-topbar">
       <div class="courses-hub-topbar-inner">
         <div class="courses-hub-brand">
-          ${renderPueBot('happy', 40)}
-          <div class="brand-text">
-            <span class="brand-name">EstudiaPue</span>
-            <span class="brand-sub">Tu plataforma de estudio</span>
-          </div>
+          <span class="brand-wordmark brand-wordmark-sm">ESTUDIAPUE</span>
+          ${renderPueBot('happy', 40, { face: true })}
         </div>
         <div class="courses-hub-actions">
           <span class="hub-stat-pill" title="Racha diaria">🔥 ${state.streak || 0}</span>
-          <span class="hub-stat-pill" title="XP Total">⚡ ${state.xp || 0} XP</span>
-          <button type="button" class="hub-icon-btn" id="btnSoundHub" data-toggle-sound title="Alternar sonido" aria-label="Alternar sonido">${soundIcon}</button>
-          <button type="button" class="hub-icon-btn" id="btnThemeHub" data-toggle-theme title="Cambiar tema claro/oscuro" aria-label="Cambiar tema">${themeIcon}</button>
+          <span class="hub-stat-pill" title="XP Total">⚡ ${state.xp || 0}</span>
+          <button type="button" class="hub-settings-btn" data-open-settings aria-label="Abrir ajustes">
+            <span aria-hidden="true">⚙️</span>
+            <span>Ajustes</span>
+          </button>
         </div>
       </div>
     </header>
 
     <div class="courses-hub-body">
       <div class="courses-hub-hero">
-        ${renderPueBot('happy', 74)}
-        <div>
-          <h1 class="courses-hub-hero-title">¡Hola! ¿Qué curso estudiamos hoy?</h1>
-          <p class="courses-hub-hero-sub">Selecciona un curso para abrir su ruta de estudio, exámenes escritos de teoría, simulacros cronometrados, flashcards 3D y guía rápida.</p>
-        </div>
+        <div class="courses-hub-mascot">${renderPueBot('happy', 104)}</div>
+        <h1 class="courses-hub-hero-title">¡Hola! ¿Qué curso estudiamos hoy?</h1>
+        <p class="courses-hub-hero-sub">Elige tu materia para continuar tu ruta de aprendizaje, practicar exámenes escritos o repasar con simulacros.</p>
       </div>
 
       <div class="courses-grid">
@@ -1021,7 +967,7 @@ function renderCoursesView() {
 }
 
 /* ==========================================================================
-   6. VIEW 1 — RUTA DE APRENDIZAJE (DUOLINGO SKILL PATH)
+   6. VIEW 1 — RUTA DE APRENDIZAJE (MINIMALIST SKILL PATH)
    ========================================================================== */
 
 function findNextRecommendedSection() {
@@ -1050,17 +996,41 @@ function findNextRecommendedSection() {
     : null;
 }
 
+function renderPawTrail(direction = 1) {
+  const tilt = direction >= 0 ? 12 : -12;
+  return `
+    <div class="path-paw-trail" aria-hidden="true">
+      <svg class="paw-dot" style="transform:rotate(${tilt}deg)" width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
+        <circle cx="7" cy="9" r="2.3"/><circle cx="12" cy="6.5" r="2.3"/><circle cx="17" cy="9" r="2.3"/>
+        <path d="M12 12c-3 0-5 2.2-5 4.4 0 1.5 1.3 2.6 2.8 2.6 1 0 1.6-.4 2.2-.4s1.2.4 2.2.4c1.5 0 2.8-1.1 2.8-2.6 0-2.2-2-4.4-5-4.4z"/>
+      </svg>
+      <svg class="paw-dot paw-dot-mid" style="transform:rotate(${tilt}deg)" width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
+        <circle cx="7" cy="9" r="2.3"/><circle cx="12" cy="6.5" r="2.3"/><circle cx="17" cy="9" r="2.3"/>
+        <path d="M12 12c-3 0-5 2.2-5 4.4 0 1.5 1.3 2.6 2.8 2.6 1 0 1.6-.4 2.2-.4s1.2.4 2.2.4c1.5 0 2.8-1.1 2.8-2.6 0-2.2-2-4.4-5-4.4z"/>
+      </svg>
+      <svg class="paw-dot" style="transform:rotate(${tilt}deg)" width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
+        <circle cx="7" cy="9" r="2.3"/><circle cx="12" cy="6.5" r="2.3"/><circle cx="17" cy="9" r="2.3"/>
+        <path d="M12 12c-3 0-5 2.2-5 4.4 0 1.5 1.3 2.6 2.8 2.6 1 0 1.6-.4 2.2-.4s1.2.4 2.2.4c1.5 0 2.8-1.1 2.8-2.6 0-2.2-2-4.4-5-4.4z"/>
+      </svg>
+    </div>
+  `;
+}
+
 function renderPathView() {
   const container = document.getElementById('view-path');
   if (!container) return;
 
   const course = getCurrentCourse();
   const courseId = course?.id || DEFAULT_COURSE_ID;
-  const courseLabel = course?.shortLabel || course?.title || 'Curso';
   const labs = getLabsForCourse(courseId);
+  const nextRec = findNextRecommendedSection();
 
-  if (AppState.pathScope !== 'all' && !labs.some((l) => l.id === AppState.pathScope)) {
-    AppState.pathScope = 'all';
+  // Default to the recommended/first unit for a calm, focused Ingresa.pe experience
+  if (
+    !AppState.pathScope ||
+    (AppState.pathScope !== 'all' && !labs.some((l) => l.id === AppState.pathScope))
+  ) {
+    AppState.pathScope = nextRec?.lab?.id || labs[0]?.id || 'all';
   }
 
   const visibleLabs =
@@ -1068,92 +1038,57 @@ function renderPathView() {
       ? labs
       : labs.filter((l) => l.id === AppState.pathScope);
 
-  const mistakesCount = getActiveCourseMistakeIds().length;
-  const nextRec = findNextRecommendedSection();
   const totalQuestions = getAllQuestions('all', courseId).length;
-  const scopeTheoryFillCount = getAllQuestions(AppState.pathScope, courseId).filter(
-    (q) => q.type === 'fill' && getFillSubtype(q) === 'theory'
-  ).length;
+  const unitNoun = (course?.unitLabel || 'Lab').replace(/s$/i, '').toUpperCase();
 
-  const filterPillsHtml = `
-    <div class="filter-bar" role="tablist" aria-label="Filtrar por laboratorio">
-      <button type="button" class="filter-pill ${AppState.pathScope === 'all' ? 'active' : ''}" data-path-scope="all">
-        🌟 Todo ${escapeHtml(courseLabel)} (${totalQuestions})
-      </button>
-      ${labs
-        .map((lab) => {
-          const cnt = getAllQuestions(lab.id, courseId).length;
-          return `
-            <button type="button" class="filter-pill ${AppState.pathScope === lab.id ? 'active' : ''}" data-path-scope="${escapeHtml(lab.id)}">
-              ${escapeHtml(lab.icon || '📘')} ${escapeHtml(lab.shortTitle || lab.title)} (${cnt})
-            </button>
-          `;
-        })
-        .join('')}
-      <button type="button" class="filter-pill pill-import" data-open-pack-modal>
-        + Importar pack JSON
-      </button>
-    </div>
-  `;
+  const buildSwitcherMenu = (currentLabId) => {
+    const items = labs
+      .map((l, idx) => {
+        const p = Storage.getLabProgress(l);
+        const isCur = AppState.pathScope === l.id;
+        return `
+          <button type="button" class="unit-menu-item ${isCur ? 'is-active' : ''}" data-path-scope="${escapeHtml(l.id)}">
+            <span class="unit-menu-icon">${escapeHtml(l.icon || '📘')}</span>
+            <span class="unit-menu-copy">
+              <span class="unit-menu-name">${escapeHtml(l.shortTitle || `${unitNoun} ${idx + 1}`)}</span>
+              <span class="unit-menu-sub">${escapeHtml(l.title)}</span>
+            </span>
+            <span class="unit-menu-pct">${p.percent}%</span>
+          </button>
+        `;
+      })
+      .join('');
 
-  const heroHtml = `
-    <div class="hero-card">
-      <div class="hero-mascot">${renderPueBot(mistakesCount > 5 ? 'thinking' : 'happy', 78)}</div>
-      <div class="hero-body">
-        <h1 class="hero-greeting">
-          ${
-            nextRec
-              ? `¡A darle con todo! Siguiente: ${escapeHtml(nextRec.section.title)}`
-              : `¡Bienvenido a ${escapeHtml(course?.title || 'EstudiaPue')}!`
-          }
-        </h1>
-        <p class="hero-sub">
-          ${
-            nextRec
-              ? `${escapeHtml(nextRec.lab.shortTitle)} · ${nextRec.mastery.mastered}/${nextRec.mastery.total} preguntas dominadas en esta lección.`
-              : escapeHtml(course?.subtitle || 'Domina cada tema con práctica gamificada.')
-          }
-        </p>
-        <div class="hero-actions">
-          ${
-            nextRec
-              ? `<button type="button" class="btn btn-green" data-launch-section="${escapeHtml(nextRec.lab.id)}::${escapeHtml(nextRec.section.id)}">
-                  ▶ Continuar donde quedaste
-                 </button>`
-              : ''
-          }
-          <button type="button" class="btn btn-purple" data-quick-action="written-drill" data-written-scope="${escapeHtml(AppState.pathScope)}" title="Practica solo preguntas escritas de teoría (completar conceptos sin fichas: ${scopeTheoryFillCount} disponibles)">
-            ✍️ Examen Escrito (Teoría) <span class="btn-count-pill">${scopeTheoryFillCount}</span>
-          </button>
-          <button type="button" class="btn btn-blue" data-quick-action="random-20">
-            🎲 Práctica Aleatoria (20)
-          </button>
-          ${
-            mistakesCount > 0
-              ? `<button type="button" class="btn btn-red" data-quick-action="practice-mistakes">
-                  🩹 Repasar Errores (${mistakesCount})
-                 </button>`
-              : ''
-          }
-        </div>
+    return `
+      <div class="unit-switcher-menu" role="menu">
+        ${items}
+        <div class="unit-menu-divider"></div>
+        <button type="button" class="unit-menu-item ${AppState.pathScope === 'all' ? 'is-active' : ''}" data-path-scope="all">
+          <span class="unit-menu-icon">🌟</span>
+          <span class="unit-menu-copy">
+            <span class="unit-menu-name">Ver todos los labs</span>
+            <span class="unit-menu-sub">${totalQuestions} preguntas en total</span>
+          </span>
+        </button>
+        <button type="button" class="unit-menu-item unit-menu-import" data-open-pack-modal>
+          <span class="unit-menu-icon">➕</span>
+          <span class="unit-menu-copy">
+            <span class="unit-menu-name">Importar pack JSON</span>
+          </span>
+        </button>
       </div>
-    </div>
-  `;
+    `;
+  };
 
   let calloutPlaced = false;
   const unitsHtml = visibleLabs
-    .map((lab) => {
-      const unitColor = lab.color || '#58cc02';
+    .map((lab, vIdx) => {
+      const labIndex = Math.max(0, labs.findIndex((l) => l.id === lab.id));
+      const unitColor = lab.color || '#ff5a36';
       const unitDark = lab.colorDark || darkenHex(unitColor, 34);
       const prog = Storage.getLabProgress(lab);
-      const labQs = getAllQuestions(lab.id, courseId);
-      const labTheoryFillCount = labQs.filter(
-        (q) => q.type === 'fill' && getFillSubtype(q) === 'theory'
-      ).length;
-      const labCodeFillCount = labQs.filter(
-        (q) => q.type === 'fill' && getFillSubtype(q) === 'code'
-      ).length;
       const sections = Array.isArray(lab.sections) ? lab.sections : [];
+      const isPrimaryBanner = vIdx === 0;
 
       const nodesHtml = sections
         .map((sec, idx) => {
@@ -1175,6 +1110,8 @@ function renderPathView() {
             .map((s) => `<span class="${mastery.stars >= s ? 'star-on' : 'star-off'}">★</span>`)
             .join('');
 
+          const trailDir = idx % 2 === 0 ? -1 : 1;
+
           return `
             <div class="path-node-row ${posClass}" style="--node-color:${unitColor};--node-dark:${unitDark};">
               <div class="path-node-wrap">
@@ -1195,12 +1132,16 @@ function renderPathView() {
                   ${escapeHtml(icon)}
                 </button>
               </div>
-              <div class="node-meta">
-                <div class="node-stars" aria-label="${mastery.stars} de 3 estrellas">${starsHtml}</div>
+              <div class="node-side-label">
+                <div class="node-kicker">TEMA ${idx + 1}</div>
                 <div class="node-label">${escapeHtml(sec.title)}</div>
-                <div class="node-count">${mastery.mastered}/${mastery.total} dominadas</div>
+                <div class="node-sub-row">
+                  <span class="node-stars" aria-label="${mastery.stars} de 3 estrellas">${starsHtml}</span>
+                  <span class="node-count">${mastery.mastered}/${mastery.total}</span>
+                </div>
               </div>
             </div>
+            ${renderPawTrail(trailDir)}
           `;
         })
         .join('');
@@ -1222,47 +1163,54 @@ function renderPathView() {
               title="Reto Final mixto del ${escapeHtml(lab.shortTitle)}"
               aria-label="Reto Final del ${escapeHtml(lab.shortTitle)}"
             >
-              👑
+              🏆
             </button>
           </div>
-          <div class="node-meta">
-            <div class="node-label">👑 Reto Final del Lab</div>
-            <div class="node-count">Mix de preguntas · ${escapeHtml(lab.shortTitle)}</div>
+          <div class="node-side-label">
+            <div class="node-kicker">RETO FINAL</div>
+            <div class="node-label">🏆 Reto Final</div>
+            <div class="node-count">Mix · ${escapeHtml(lab.shortTitle)}</div>
           </div>
         </div>
       `;
+
+      const kickerLabel = `${unitNoun} ${labIndex + 1} DE ${labs.length}`;
 
       return `
         <article class="unit-block">
           <div class="unit-banner" style="--unit-color:${unitColor};--unit-dark:${unitDark};">
             <div class="unit-banner-info">
-              <span class="unit-kicker">${escapeHtml(lab.icon || '📘')} ${escapeHtml(lab.shortTitle || lab.id)}</span>
+              ${
+                isPrimaryBanner
+                  ? `
+                <div class="unit-switcher-wrap">
+                  <button
+                    type="button"
+                    class="unit-kicker unit-kicker-btn"
+                    data-toggle-unit-menu
+                    aria-expanded="${AppState.pathDropdownOpen ? 'true' : 'false'}"
+                  >
+                    <span>${escapeHtml(AppState.pathScope === 'all' ? `${kickerLabel} · TODOS` : kickerLabel)}</span>
+                    <span class="unit-kicker-caret" aria-hidden="true">▾</span>
+                  </button>
+                  ${AppState.pathDropdownOpen ? buildSwitcherMenu(lab.id) : ''}
+                </div>
+              `
+                  : `<span class="unit-kicker">${escapeHtml(kickerLabel)}</span>`
+              }
               <h2 class="unit-title">${escapeHtml(lab.title)}</h2>
-              ${lab.subtitle ? `<p class="unit-subtitle">${escapeHtml(lab.subtitle)}</p>` : ''}
               <div class="unit-progress-row">
                 <div class="unit-progress-track">
                   <div class="unit-progress-fill" style="width:${prog.percent}%"></div>
                 </div>
-                <span class="unit-progress-text">${prog.mastered}/${prog.total} dominadas (${prog.percent}%)</span>
+                <span class="unit-progress-text">${prog.percent}%</span>
               </div>
             </div>
-            <div class="unit-banner-actions">
-              <button type="button" class="unit-practice-btn" data-launch-lab="${escapeHtml(lab.id)}">
-                ▶ Practicar todo el Lab
-              </button>
-              ${
-                labTheoryFillCount > 0
-                  ? `<button type="button" class="unit-practice-btn unit-written-btn" data-launch-lab-written="${escapeHtml(lab.id)}" title="Practicar las ${labTheoryFillCount} preguntas escritas de teoría de este Lab sin fichas">
-                      ✍️ Escrito Teoría (${labTheoryFillCount})
-                    </button>`
-                  : labCodeFillCount > 0
-                    ? `<button type="button" class="unit-practice-btn unit-written-btn" data-launch-lab-written-code="${escapeHtml(lab.id)}" title="Practicar las ${labCodeFillCount} preguntas escritas de código de este Lab sin fichas">
-                        💻 Escrito Código (${labCodeFillCount})
-                      </button>`
-                    : ''
-              }
+            <div class="unit-banner-mascot" aria-hidden="true">
+              ${renderPueBot(prog.percent >= 100 ? 'excited' : 'happy', 112)}
             </div>
           </div>
+
           <div class="skill-path">
             ${nodesHtml}
             ${bossHtml}
@@ -1272,10 +1220,62 @@ function renderPathView() {
     })
     .join('');
 
+  const activeLab = visibleLabs[0];
+  const activeLabTheoryCount = activeLab
+    ? getAllQuestions(activeLab.id, courseId).filter(
+        (q) => q.type === 'fill' && getFillSubtype(q) === 'theory'
+      ).length
+    : 0;
+
+  const quickStudyFabHtml = `
+    <div class="quick-study-fab-wrap">
+      ${
+        AppState.quickStudyOpen
+          ? `
+        <div class="quick-study-popover" role="menu">
+          <div class="quick-study-pop-title">Estudio Rápido</div>
+          <button type="button" class="quick-study-item" data-nav="cheatsheet">
+            <span>📖</span><span>Guía Rápida &amp; Trampas</span>
+          </button>
+          <button type="button" class="quick-study-item" data-nav="flashcards">
+            <span>🃏</span><span>Flashcards 3D</span>
+          </button>
+          ${
+            activeLab
+              ? `<button type="button" class="quick-study-item" data-launch-lab="${escapeHtml(activeLab.id)}">
+                  <span>▶️</span><span>Practicar todo ${escapeHtml(activeLab.shortTitle)}</span>
+                </button>`
+              : ''
+          }
+          ${
+            activeLab && activeLabTheoryCount > 0
+              ? `<button type="button" class="quick-study-item" data-launch-lab-written="${escapeHtml(activeLab.id)}">
+                  <span>✍️</span><span>Escrito Teoría (${activeLabTheoryCount})</span>
+                </button>`
+              : ''
+          }
+        </div>
+      `
+          : ''
+      }
+      <button
+        type="button"
+        class="quick-study-fab ${AppState.quickStudyOpen ? 'is-open' : ''}"
+        data-toggle-quick-study
+        title="Guía Rápida y Flashcards"
+        aria-label="Abrir accesos de estudio rápido"
+        aria-expanded="${AppState.quickStudyOpen ? 'true' : 'false'}"
+      >
+        📖
+      </button>
+    </div>
+  `;
+
   container.innerHTML = `
-    ${filterPillsHtml}
-    ${heroHtml}
-    ${unitsHtml}
+    <div class="path-arena">
+      ${unitsHtml}
+      ${quickStudyFabHtml}
+    </div>
   `;
 }
 
@@ -1646,7 +1646,7 @@ function renderLessonView() {
       <div class="feedback-drawer ${rt.isCorrect ? 'is-correct' : 'is-wrong'}" role="status">
         <div class="feedback-inner">
           <div class="feedback-content">
-            <div>${renderPueBot(rt.isCorrect ? 'excited' : 'oops', 58)}</div>
+            <div class="feedback-mascot-col">${renderPueBot(rt.isCorrect ? 'excited' : 'oops', 64)}</div>
             <div>
               <div class="feedback-heading">
                 <span>${rt.isCorrect ? '¡Excelente!' : '¡Casi! Revisa la solución'}</span>
@@ -3025,123 +3025,230 @@ function renderExamView() {
     const totalTheory = getExamQuestionPool('all', 'written-theory', courseId).length;
     const totalCode = getExamQuestionPool('all', 'written-code', courseId).length;
 
-    const formatSummaryLabel =
-      activeFormat === 'written-theory'
-        ? 'preguntas escritas de teoría (sin fichas)'
-        : activeFormat === 'written-code'
-          ? 'preguntas escritas de código (sin fichas)'
-          : 'preguntas aleatorias';
+    const presets = [];
+    if (totalTheory > 0) {
+      presets.push({
+        badge: 'TEORÍA',
+        badgeCls: 'badge-coral',
+        title: 'Examen Escrito · Teoría',
+        meta: `${Math.min(15, totalTheory)} Pregs. · 15 min`,
+        format: 'written-theory',
+        length: Math.min(15, totalTheory),
+        minutes: 15,
+      });
+    } else {
+      presets.push({
+        badge: 'RÁPIDO',
+        badgeCls: 'badge-coral',
+        title: 'Simulacro Rápido',
+        meta: `${Math.min(15, totalMixed)} Pregs. · 15 min`,
+        format: 'mixed',
+        length: Math.min(15, totalMixed),
+        minutes: 15,
+      });
+    }
 
-    const startBtnCls =
-      activeFormat === 'written-theory'
-        ? 'btn-purple'
-        : activeFormat === 'written-code'
-          ? 'btn-orange'
-          : 'btn-green';
+    if (totalCode > 0) {
+      presets.push({
+        badge: 'CÓDIGO',
+        badgeCls: 'badge-amber',
+        title: 'Examen Escrito · Código',
+        meta: `${Math.min(15, totalCode)} Pregs. · 15 min`,
+        format: 'written-code',
+        length: Math.min(15, totalCode),
+        minutes: 15,
+      });
+    } else {
+      presets.push({
+        badge: 'ESTÁNDAR',
+        badgeCls: 'badge-amber',
+        title: 'Simulacro Estándar',
+        meta: `${Math.min(25, totalMixed)} Pregs. · 25 min`,
+        format: 'mixed',
+        length: Math.min(25, totalMixed),
+        minutes: 25,
+      });
+    }
 
-    const startBtnText =
-      activeFormat === 'written-theory'
-        ? `✍️ Comenzar Examen Escrito · Teoría (${actualCount} preg.)`
-        : activeFormat === 'written-code'
-          ? `💻 Comenzar Examen Escrito · Código (${actualCount} preg.)`
-          : `🚀 Comenzar Simulacro Mixto (${actualCount} preg.)`;
+    presets.push({
+      badge: 'MIXTO',
+      badgeCls: 'badge-green',
+      title: 'Simulacro Completo',
+      meta: `${Math.min(40, totalMixed)} Pregs. · 40 min`,
+      format: 'mixed',
+      length: Math.min(40, totalMixed),
+      minutes: 40,
+    });
 
-    container.innerHTML = `
-      <div class="view-header">
-        <h1 class="view-title">📝 Simulacro Cronometrado de Examen</h1>
-        <p class="view-subtitle">Condiciones reales de evaluación para <strong>${escapeHtml(course?.title || 'tu curso')}</strong>: reloj en vivo, sin spoilers y reporte detallado.</p>
-      </div>
+    const recentExams = (Storage.getState().history || [])
+      .filter((h) => h.mode === 'exam')
+      .slice(0, 5);
 
-      <div class="exam-config-card">
-        <div>
-          <div class="config-group-label">1. Formato de Examen</div>
-          <div class="exam-format-grid">
-            <button type="button" class="exam-format-card format-written ${activeFormat === 'written-theory' ? 'active' : ''}" data-exam-format="written-theory">
-              <div class="exam-format-top">
-                <span class="exam-format-icon">✍️</span>
-                <span class="exam-format-rec">⭐ Recomendado</span>
-              </div>
-              <span class="exam-format-title">Solo Escrito — Teoría (Tipo Examen Real)</span>
-              <span class="exam-format-desc">100% completar conceptos teóricos de memoria, sin código ni fichas (${totalTheory} preg.).</span>
-            </button>
-            <button type="button" class="exam-format-card format-code ${activeFormat === 'written-code' ? 'active' : ''}" data-exam-format="written-code">
-              <div class="exam-format-top">
-                <span class="exam-format-icon">💻</span>
-              </div>
-              <span class="exam-format-title">Solo Escrito — Código y Sintaxis</span>
-              <span class="exam-format-desc">Completar métodos, parámetros y APIs en bloques de código, sin fichas (${totalCode} preg.).</span>
-            </button>
-            <button type="button" class="exam-format-card ${activeFormat === 'mixed' ? 'active' : ''}" data-exam-format="mixed">
-              <div class="exam-format-top">
-                <span class="exam-format-icon">🎯</span>
-              </div>
-              <span class="exam-format-title">Mixto (Todas las mecánicas)</span>
-              <span class="exam-format-desc">Opción múltiple, V/F, completar, ordenar pasos y emparejar (${totalMixed} preg.).</span>
-            </button>
-          </div>
-        </div>
-
-        <div>
-          <div class="config-group-label">2. Alcance del Simulacro</div>
-          <div class="choice-pills">
-            <button type="button" class="choice-pill ${E.scope === 'all' ? 'active' : ''}" data-exam-scope="all">
-              🌟 Todo ${escapeHtml(courseLabel)} (${totalAllForFormat} preg.)
-            </button>
-            ${labs
-              .map((l) => {
-                const cnt = getExamQuestionPool(l.id, activeFormat, courseId).length;
+    const recentExamsHtml =
+      recentExams.length === 0
+        ? `<p class="exam-recent-empty">Aún no has dado ningún simulacro.</p>`
+        : `
+          <div class="exam-recent-list">
+            ${recentExams
+              .map((h) => {
+                const passed = (h.accuracy || 0) >= 70;
                 return `
-              <button type="button" class="choice-pill ${E.scope === l.id ? 'active' : ''}" data-exam-scope="${escapeHtml(l.id)}">
-                ${escapeHtml(l.icon || '📘')} ${escapeHtml(l.shortTitle)} (${cnt})
-              </button>
-            `;
+                  <div class="exam-recent-row">
+                    <div class="exam-recent-left">
+                      <span class="exam-recent-dot ${passed ? 'is-pass' : 'is-fail'}"></span>
+                      <div>
+                        <div class="exam-recent-scope">${escapeHtml(h.scopeLabel || 'Simulacro')}</div>
+                        <div class="exam-recent-date">${escapeHtml(formatDateShort(h.date))} · ${formatDuration(h.durationSec)}</div>
+                      </div>
+                    </div>
+                    <div class="exam-recent-right">
+                      <span class="exam-recent-score ${passed ? 'is-pass' : 'is-fail'}">${h.accuracy}%</span>
+                      <span class="exam-recent-frac">${h.correct}/${h.total}</span>
+                    </div>
+                  </div>
+                `;
               })
               .join('')}
           </div>
+        `;
+
+    const formatSummaryLabel =
+      activeFormat === 'written-theory'
+        ? 'escritas de teoría'
+        : activeFormat === 'written-code'
+          ? 'escritas de código'
+          : 'aleatorias mixtas';
+
+    container.innerHTML = `
+      <div class="exam-arena">
+        <div class="view-header">
+          <h1 class="view-title">Simulacro de Examen</h1>
+          <p class="view-subtitle">Evalúate en condiciones reales para <strong>${escapeHtml(course?.title || 'tu curso')}</strong> con reloj en vivo y reporte detallado.</p>
         </div>
 
-        <div>
-          <div class="config-group-label">3. Cantidad de Preguntas</div>
-          <div class="choice-pills">
-            ${[15, 25, 40]
-              .map(
-                (n) => `
-              <button type="button" class="choice-pill ${E.length === n ? 'active' : ''}" data-exam-length="${n}">
-                ${n} preguntas
+        <div class="exam-preset-grid">
+          ${presets
+            .map(
+              (p) => `
+            <article class="exam-preset-card">
+              <span class="exam-preset-badge ${p.badgeCls}">${p.badge}</span>
+              <h2 class="exam-preset-title">${escapeHtml(p.title)}</h2>
+              <div class="exam-preset-meta">${escapeHtml(p.meta)}</div>
+              <button
+                type="button"
+                class="btn btn-surface btn-sm btn-block exam-preset-cta"
+                data-exam-preset="${escapeHtml(p.format)}|${p.length}|${p.minutes}"
+                ${p.length === 0 ? 'disabled' : ''}
+              >
+                INICIAR
               </button>
-            `
-              )
-              .join('')}
-          </div>
+            </article>
+          `
+            )
+            .join('')}
         </div>
 
-        <div>
-          <div class="config-group-label">4. Tiempo Límite</div>
-          <div class="choice-pills">
-            ${[15, 25, 40]
-              .map(
-                (m) => `
-              <button type="button" class="choice-pill ${E.minutes === m ? 'active' : ''}" data-exam-minutes="${m}">
-                ⏱️ ${m} minutos
-              </button>
-            `
-              )
-              .join('')}
-          </div>
-        </div>
-
-        <div style="padding-top:6px;display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;">
-          <span style="font-size:0.88rem;font-weight:800;color:var(--text-muted)">
-            Se seleccionarán <strong>${actualCount}</strong> ${formatSummaryLabel}${
-              availableCount < E.length && availableCount > 0
-                ? ` · <em>máximo disponible en este alcance: ${availableCount}</em>`
-                : ''
-            } · Nota aprobatoria: <strong>70%</strong>
-          </span>
-          <button type="button" class="btn ${startBtnCls} btn-lg" data-exam-start ${actualCount === 0 ? 'disabled' : ''}>
-            ${startBtnText}
+        <div class="exam-custom-wrap">
+          <button
+            type="button"
+            class="exam-custom-toggle ${E.customizeOpen ? 'is-open' : ''}"
+            data-exam-toggle-custom
+            aria-expanded="${E.customizeOpen ? 'true' : 'false'}"
+          >
+            <span>⚙️ Personalizar simulacro (formato, lab, tiempo)</span>
+            <span class="exam-custom-caret" aria-hidden="true">${E.customizeOpen ? '▴' : '▾'}</span>
           </button>
+
+          ${
+            E.customizeOpen
+              ? `
+            <div class="exam-config-card">
+              <div>
+                <div class="config-group-label">1. Formato</div>
+                <div class="choice-pills">
+                  ${
+                    totalTheory > 0
+                      ? `<button type="button" class="choice-pill ${activeFormat === 'written-theory' ? 'active' : ''}" data-exam-format="written-theory">✍️ Escrito Teoría (${totalTheory})</button>`
+                      : ''
+                  }
+                  ${
+                    totalCode > 0
+                      ? `<button type="button" class="choice-pill ${activeFormat === 'written-code' ? 'active' : ''}" data-exam-format="written-code">💻 Escrito Código (${totalCode})</button>`
+                      : ''
+                  }
+                  <button type="button" class="choice-pill ${activeFormat === 'mixed' ? 'active' : ''}" data-exam-format="mixed">🎯 Mixto (${totalMixed})</button>
+                </div>
+              </div>
+
+              <div>
+                <div class="config-group-label">2. Alcance</div>
+                <div class="choice-pills">
+                  <button type="button" class="choice-pill ${E.scope === 'all' ? 'active' : ''}" data-exam-scope="all">
+                    🌟 Todo ${escapeHtml(courseLabel)} (${totalAllForFormat})
+                  </button>
+                  ${labs
+                    .map((l) => {
+                      const cnt = getExamQuestionPool(l.id, activeFormat, courseId).length;
+                      return `
+                    <button type="button" class="choice-pill ${E.scope === l.id ? 'active' : ''}" data-exam-scope="${escapeHtml(l.id)}">
+                      ${escapeHtml(l.icon || '📘')} ${escapeHtml(l.shortTitle)} (${cnt})
+                    </button>
+                  `;
+                    })
+                    .join('')}
+                </div>
+              </div>
+
+              <div class="exam-custom-split">
+                <div>
+                  <div class="config-group-label">3. Preguntas</div>
+                  <div class="choice-pills">
+                    ${[15, 25, 40]
+                      .map(
+                        (n) => `
+                      <button type="button" class="choice-pill ${E.length === n ? 'active' : ''}" data-exam-length="${n}">
+                        ${n} preg.
+                      </button>
+                    `
+                      )
+                      .join('')}
+                  </div>
+                </div>
+
+                <div>
+                  <div class="config-group-label">4. Tiempo Límite</div>
+                  <div class="choice-pills">
+                    ${[15, 25, 40]
+                      .map(
+                        (m) => `
+                      <button type="button" class="choice-pill ${E.minutes === m ? 'active' : ''}" data-exam-minutes="${m}">
+                        ⏱️ ${m} min
+                      </button>
+                    `
+                      )
+                      .join('')}
+                  </div>
+                </div>
+              </div>
+
+              <div class="exam-custom-footer">
+                <span class="exam-custom-summary">
+                  <strong>${actualCount}</strong> preguntas ${formatSummaryLabel} · Aprobatorio: <strong>70%</strong>
+                </span>
+                <button type="button" class="btn btn-coral" data-exam-start ${actualCount === 0 ? 'disabled' : ''}>
+                  Iniciar Simulacro (${actualCount})
+                </button>
+              </div>
+            </div>
+          `
+              : ''
+          }
         </div>
+
+        <section class="exam-recent-box" aria-label="Mis intentos recientes">
+          <div class="exam-recent-kicker">MIS INTENTOS RECIENTES</div>
+          ${recentExamsHtml}
+        </section>
       </div>
     `;
     return;
@@ -3910,6 +4017,81 @@ function openCustomPackModal() {
   });
 }
 
+function formatLocalDateKey(date) {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+function buildPerformanceChartSvg(entries) {
+  const W = 640;
+  const H = 164;
+  const padL = 38;
+  const padR = 20;
+  const padT = 18;
+  const padB = 28;
+  const plotW = W - padL - padR;
+  const plotH = H - padT - padB;
+  const count = entries.length;
+
+  const points = entries.map((entry, idx) => {
+    const score = Math.max(0, Math.min(100, Number(entry.score) || 0));
+    const x = count === 1 ? padL + plotW / 2 : padL + (idx / (count - 1)) * plotW;
+    const y = padT + plotH - (score / 100) * plotH;
+    return { x, y, score, entry, idx };
+  });
+
+  const lineCoords = points.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
+  const areaCoords =
+    count > 1
+      ? `${points[0].x.toFixed(1)},${(padT + plotH).toFixed(1)} ${lineCoords} ${points[count - 1].x.toFixed(1)},${(padT + plotH).toFixed(1)}`
+      : '';
+
+  const gridLines = [100, 50, 0]
+    .map((val) => {
+      const y = (padT + plotH - (val / 100) * plotH).toFixed(1);
+      return `
+        <line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" class="perf-grid-line" />
+        <text x="${padL - 8}" y="${Number(y) + 4}" text-anchor="end" class="perf-axis-label">${val}%</text>
+      `;
+    })
+    .join('');
+
+  const dotsHtml = points
+    .map((p) => {
+      const dateLbl = formatDateShort(p.entry.date);
+      const shortLbl = `#${p.idx + 1}`;
+      return `
+        <g class="perf-dot-group">
+          <circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="4.5" class="perf-dot">
+            <title>${escapeHtml(p.entry.scopeLabel || 'Práctica')}: ${p.score}% (${escapeHtml(dateLbl)})</title>
+          </circle>
+          <text x="${p.x.toFixed(1)}" y="${(p.y - 9).toFixed(1)}" text-anchor="middle" class="perf-val-label">${p.score}%</text>
+          <text x="${p.x.toFixed(1)}" y="${H - 6}" text-anchor="middle" class="perf-axis-label">${shortLbl}</text>
+        </g>
+      `;
+    })
+    .join('');
+
+  return `
+    <div class="perf-chart-wrap">
+      <svg viewBox="0 0 ${W} ${H}" class="perf-chart-svg" role="img" aria-label="Gráfico de desempeño de los últimos simulacros">
+        <defs>
+          <linearGradient id="perfAreaGrad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="var(--accent)" stop-opacity="0.22" />
+            <stop offset="100%" stop-color="var(--accent)" stop-opacity="0.01" />
+          </linearGradient>
+        </defs>
+        ${gridLines}
+        ${areaCoords ? `<polygon points="${areaCoords}" fill="url(#perfAreaGrad)" />` : ''}
+        ${count > 1 ? `<polyline points="${lineCoords}" fill="none" class="perf-line" />` : ''}
+        ${dotsHtml}
+      </svg>
+    </div>
+  `;
+}
+
 function renderProfileView() {
   const container = document.getElementById('view-profile');
   if (!container) return;
@@ -3921,6 +4103,8 @@ function renderProfileView() {
   const labs = getLabsForCourse(courseId);
   const customPacks = Storage.getCustomPacks();
   const unlockedSet = new Set(state.achievements || []);
+  const activityDates = state.activityDates || {};
+  const history = Array.isArray(state.history) ? state.history : [];
 
   const modeLabels = {
     lesson: 'Lección',
@@ -3931,155 +4115,357 @@ function renderProfileView() {
     mistakes: 'Repaso Errores',
   };
 
-  container.innerHTML = `
-    <div class="view-header">
-      <h1 class="view-title">🏆 Perfil, Logros e Historial</h1>
-      <p class="view-subtitle">Tu avance en <strong>${escapeHtml(course?.title || 'EstudiaPue')}</strong>, medallas desbloqueadas y gestión de respaldos.</p>
-    </div>
+  // Row 1 & 2 metrics
+  const bestScore =
+    history.length > 0 ? Math.max(...history.map((h) => Math.max(0, Number(h.score) || 0))) : null;
+  const totalAnswered = Object.values(state.questions || {}).reduce(
+    (sum, rec) => sum + (Number(rec?.seen) || 0),
+    0
+  );
+  const streakCount = state.streak || 0;
+  const simulacrosCount = Math.max(history.length, Number(state.stats?.sessionsCompleted) || 0);
 
-    <section class="profile-section">
-      <div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:16px;">
-        ${renderPueBot('happy', 74)}
-        <div style="flex:1;min-width:210px;">
-          <div style="font-size:0.8rem;font-weight:900;text-transform:uppercase;color:var(--text-muted);">Rango Actual</div>
-          <div style="font-size:1.45rem;font-weight:900;color:var(--text-strong);">
-            ${rankProg.currentRank.icon} ${escapeHtml(rankProg.currentRank.title)}
-          </div>
-          <div style="font-size:0.88rem;font-weight:700;color:var(--text-muted);">
-            ⚡ ${state.xp} XP totales · 🔥 Racha actual: ${state.streak} días (mejor: ${state.stats?.longestStreak || 0}) · Mejor combo: x${state.stats?.bestCombo || 0}
-          </div>
-        </div>
-      </div>
+  // Row 3: Weekly streak (DOM .. SÁB for current week)
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const todayDow = today.getDay(); // 0 = Sunday .. 6 = Saturday
+  const weekStart = new Date(today);
+  weekStart.setDate(today.getDate() - todayDow);
+  const weekDayLabels = ['DOM', 'LUN', 'MAR', 'MIÉ', 'JUE', 'VIE', 'SÁB'];
 
-      <div class="progress-track" style="height:14px;">
-        <div class="progress-fill" style="width:${rankProg.percent}%;background:${rankProg.currentRank.color}"></div>
-      </div>
-      <div style="margin-top:6px;font-size:0.82rem;font-weight:800;color:var(--text-muted);display:flex;justify-content:space-between;">
-        <span>${rankProg.currentRank.title}</span>
-        <span>${rankProg.isMax ? '¡Rango máximo!' : `Faltan ${rankProg.xpToNext} XP para ${rankProg.nextRank.title}`}</span>
-      </div>
+  const weekColsHtml = weekDayLabels
+    .map((lbl, idx) => {
+      const d = new Date(weekStart);
+      d.setDate(weekStart.getDate() + idx);
+      const key = formatLocalDateKey(d);
+      const active = (activityDates[key] || 0) > 0;
+      const isToday = idx === todayDow;
+      const isPast = idx < todayDow;
 
-      <div style="margin-top:18px;padding-top:14px;border-top:2px solid var(--border);display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
-        <span style="font-weight:900;font-size:0.92rem;">🎯 Meta diaria de XP:</span>
-        <div class="choice-pills">
-          ${[50, 100, 200]
-            .map(
-              (goal) => `
-            <button type="button" class="choice-pill ${state.settings.dailyGoal === goal ? 'active' : ''}" data-set-daily-goal="${goal}">
-              ${goal} XP / día
-            </button>
-          `
-            )
-            .join('')}
-        </div>
-      </div>
-    </section>
-
-    <section class="profile-section">
-      <div class="profile-section-title">
-        <span>🏅 Logros (${unlockedSet.size}/${ACHIEVEMENTS.length})</span>
-      </div>
-      <div class="achievements-grid">
-        ${ACHIEVEMENTS.map((ach) => {
-          const isUnlocked = unlockedSet.has(ach.id);
-          return `
-            <div class="ach-card ${isUnlocked ? 'unlocked' : 'locked'}">
-              <div class="ach-icon">${escapeHtml(ach.icon)}</div>
-              <div class="ach-title">${escapeHtml(ach.title)}</div>
-              <div class="ach-desc">${escapeHtml(ach.desc)}</div>
-            </div>
-          `;
-        }).join('')}
-      </div>
-    </section>
-
-    <section class="profile-section">
-      <div class="profile-section-title"><span>📊 Dominio por Laboratorio · ${escapeHtml(course?.shortLabel || course?.title || '')}</span></div>
-      ${labs
-        .map((lab) => {
-          const p = Storage.getLabProgress(lab);
-          return `
-            <div class="breakdown-row">
-              <div class="breakdown-head">
-                <span>${escapeHtml(lab.icon || '📘')} ${escapeHtml(lab.shortTitle || lab.title)}</span>
-                <span>${p.mastered}/${p.total} dominadas (${p.percent}%)</span>
-              </div>
-              <div class="progress-track">
-                <div class="progress-fill" style="width:${p.percent}%;background:${lab.color || '#58cc02'}"></div>
-              </div>
-            </div>
-          `;
-        })
-        .join('')}
-    </section>
-
-    <section class="profile-section">
-      <div class="profile-section-title">
-        <span>🕒 Tus Intentos (${state.history.length})</span>
-        ${
-          state.history.length > 0
-            ? `<button type="button" class="btn btn-ghost btn-sm" data-clear-history>Limpiar historial</button>`
-            : ''
-        }
-      </div>
-      ${
-        state.history.length === 0
-          ? `<p style="font-size:0.9rem;font-weight:700;color:var(--text-muted);">Aún no tienes sesiones registradas. ¡Completa tu primera lección!</p>`
-          : `<div class="history-list">
-              ${state.history
-                .map((h) => {
-                  const sCls = h.score >= 80 ? 'score-high' : h.score >= 60 ? 'score-mid' : 'score-low';
-                  return `
-                    <div class="history-row">
-                      <div>
-                        <div style="font-weight:900;color:var(--text-strong);">${escapeHtml(h.scopeLabel || 'Práctica')}</div>
-                        <div style="font-size:0.78rem;font-weight:700;color:var(--text-muted);">
-                          ${escapeHtml(modeLabels[h.mode] || h.mode)} · ${h.correct}/${h.total} · ⚡ +${h.xpEarned} XP · ${formatDuration(h.durationSec)} · ${formatDateShort(h.date)}
-                        </div>
-                      </div>
-                      <span class="history-score-pill ${sCls}">${h.score}%</span>
-                    </div>
-                  `;
-                })
-                .join('')}
-            </div>`
+      let dotClass = 'week-dot';
+      let dotSymbol = '';
+      if (active) {
+        dotClass += ' is-done';
+        dotSymbol = '✓';
+      } else if (isPast) {
+        dotClass += ' is-missed';
+        dotSymbol = '×';
+      } else {
+        dotClass += ' is-future';
       }
-    </section>
+      if (isToday) dotClass += ' is-today';
 
-    <section class="profile-section">
-      <div class="profile-section-title"><span>💾 Gestión de Datos y Packs</span></div>
-      <div class="data-actions-grid">
-        <button type="button" class="btn btn-blue" data-export-progress>⬇️ Exportar progreso JSON</button>
-        <button type="button" class="btn btn-surface" data-import-progress>⬆️ Importar progreso JSON</button>
-        <button type="button" class="btn btn-purple" data-open-pack-modal>📦 Importar curso/pack JSON</button>
-        <button type="button" class="btn btn-red" data-reset-all>🗑️ Reiniciar progreso</button>
-      </div>
+      return `
+        <div class="week-col ${isToday ? 'is-today' : ''}">
+          <span class="week-day-label">${lbl}</span>
+          <span class="${dotClass}" title="${key}${active ? ` · ${activityDates[key]} actividades` : ''}" aria-label="${lbl}${active ? ' completado' : ''}">${dotSymbol}</span>
+        </div>
+      `;
+    })
+    .join('');
 
-      ${
-        customPacks.length > 0
-          ? `
-        <div style="margin-top:16px;">
-          <div style="font-size:0.84rem;font-weight:900;color:var(--text-muted);text-transform:uppercase;">Packs personalizados instalados</div>
-          ${customPacks
-            .map(
-              (pack) => `
-            <div class="custom-pack-item">
-              <div>
-                <strong>${escapeHtml(pack.icon || '📦')} ${escapeHtml(pack.title)}</strong>
-                <div style="font-size:0.78rem;color:var(--text-muted);">${pack.type === 'course' || Array.isArray(pack.labs) ? 'Curso completo' : 'Unidad / Lab'} · ID: ${escapeHtml(pack.id)}</div>
-              </div>
-              <button type="button" class="btn btn-ghost btn-sm" style="color:var(--red-text);" data-remove-pack="${escapeHtml(pack.id)}">
-                Eliminar
-              </button>
-            </div>
-          `
-            )
-            .join('')}
+  // Row 4: Performance chart & compact history
+  const chartEntries = history.slice(0, 10).reverse();
+  const perfContentHtml =
+    history.length === 0
+      ? `
+        <div class="perf-empty">
+          <p class="perf-empty-text">Aún no hay historial de simulacros.</p>
+        </div>
+        <div class="perf-tip-bar">
+          Rinde simulacros para ver tu progreso sesión a sesión.
         </div>
       `
-          : ''
-      }
-    </section>
+      : `
+        ${buildPerformanceChartSvg(chartEntries)}
+        <div class="history-list history-list-compact">
+          ${history
+            .slice(0, 8)
+            .map((h) => {
+              const sCls = h.score >= 80 ? 'score-high' : h.score >= 60 ? 'score-mid' : 'score-low';
+              return `
+                <div class="history-row">
+                  <div class="history-row-info">
+                    <div class="history-row-title">${escapeHtml(h.scopeLabel || 'Práctica')}</div>
+                    <div class="history-row-meta">
+                      ${escapeHtml(modeLabels[h.mode] || h.mode)} · ${h.correct}/${h.total} · ⚡ +${h.xpEarned} XP · ${formatDateShort(h.date)}
+                    </div>
+                  </div>
+                  <span class="history-score-pill ${sCls}">${h.score}%</span>
+                </div>
+              `;
+            })
+            .join('')}
+        </div>
+      `;
+
+  // Row 5: 3-Month Heatmap (14 weeks × 7 days, Lun..Dom)
+  const MONTH_NAMES = ['ENE', 'FEB', 'MAR', 'ABR', 'MAY', 'JUN', 'JUL', 'AGO', 'SEP', 'OCT', 'NOV', 'DIC'];
+  const ROW_LABELS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
+  const NUM_WEEKS = 14;
+  const monOffset = (today.getDay() + 6) % 7; // 0 = Mon .. 6 = Sun
+  const thisMonday = new Date(today);
+  thisMonday.setDate(today.getDate() - monOffset);
+  const startMonday = new Date(thisMonday);
+  startMonday.setDate(thisMonday.getDate() - (NUM_WEEKS - 1) * 7);
+
+  let activeDaysInWindow = 0;
+  const weekColumns = [];
+  let lastMonthIdx = -1;
+
+  for (let w = 0; w < NUM_WEEKS; w++) {
+    const colStart = new Date(startMonday);
+    colStart.setDate(startMonday.getDate() + w * 7);
+    const mIdx = colStart.getMonth();
+    const monthLabel = mIdx !== lastMonthIdx ? MONTH_NAMES[mIdx] : '';
+    lastMonthIdx = mIdx;
+
+    const cells = [];
+    for (let r = 0; r < 7; r++) {
+      const cellDate = new Date(startMonday);
+      cellDate.setDate(startMonday.getDate() + w * 7 + r);
+      const key = formatLocalDateKey(cellDate);
+      const isFuture = cellDate > today;
+      const count = isFuture ? 0 : activityDates[key] || 0;
+      if (!isFuture && count > 0) activeDaysInWindow++;
+
+      let level = 0;
+      if (count >= 13) level = 3;
+      else if (count >= 5) level = 2;
+      else if (count >= 1) level = 1;
+
+      cells.push({ key, count, level, isFuture });
+    }
+    weekColumns.push({ monthLabel, cells });
+  }
+
+  const heatmapMonthsHtml = weekColumns
+    .map((col) => `<span class="heatmap-month-cell">${col.monthLabel}</span>`)
+    .join('');
+
+  const heatmapGridHtml = weekColumns
+    .map(
+      (col) => `
+      <div class="heatmap-week-col">
+        ${col.cells
+          .map((cell) =>
+            cell.isFuture
+              ? `<span class="heatmap-cell is-future" aria-hidden="true"></span>`
+              : `<span class="heatmap-cell level-${cell.level}" title="${cell.key}: ${cell.count} ${cell.count === 1 ? 'actividad' : 'actividades'}"></span>`
+          )
+          .join('')}
+      </div>
+    `
+    )
+    .join('');
+
+  container.innerHTML = `
+    <div class="profile-wrap">
+      <!-- ROW 1: 2 HERO CARDS -->
+      <div class="profile-hero-grid">
+        <div class="profile-card profile-hero-card">
+          <div class="profile-hero-top">
+            <span class="profile-kicker">RANGO ACTUAL</span>
+            <span class="profile-hero-badge" aria-hidden="true">${rankProg.currentRank.icon}</span>
+          </div>
+          <div class="profile-hero-value">${escapeHtml(rankProg.currentRank.title)}</div>
+          <div class="profile-hero-sub">
+            ${state.xp} XP · ${unlockedSet.size}/${ACHIEVEMENTS.length} logros
+          </div>
+          <div class="progress-track progress-slim" style="margin-top:10px;">
+            <div class="progress-fill" style="width:${rankProg.percent}%;background:${rankProg.currentRank.color}"></div>
+          </div>
+        </div>
+
+        <div class="profile-card profile-hero-card profile-record-card">
+          <div class="profile-hero-top">
+            <span class="profile-kicker">RÉCORD</span>
+          </div>
+          <div class="profile-hero-value profile-record-score">${bestScore !== null ? `${bestScore}%` : '—'}</div>
+          <div class="profile-hero-sub">${bestScore !== null ? 'Mejor puntaje' : 'Sin simulacros aún'}</div>
+          <span class="profile-crown-watermark" aria-hidden="true">👑</span>
+        </div>
+      </div>
+
+      <!-- ROW 2: 3 KPI STAT CARDS -->
+      <div class="profile-kpi-grid">
+        <div class="profile-card profile-kpi-card">
+          <span class="profile-kpi-icon" aria-hidden="true">🎯</span>
+          <strong class="profile-kpi-num">${totalAnswered}</strong>
+          <span class="profile-kpi-label">PREGUNTAS</span>
+        </div>
+        <div class="profile-card profile-kpi-card">
+          <span class="profile-kpi-icon" aria-hidden="true">🔥</span>
+          <strong class="profile-kpi-num">${streakCount}</strong>
+          <span class="profile-kpi-label">RACHA</span>
+        </div>
+        <div class="profile-card profile-kpi-card">
+          <span class="profile-kpi-icon" aria-hidden="true">📝</span>
+          <strong class="profile-kpi-num">${simulacrosCount}</strong>
+          <span class="profile-kpi-label">SIMULACROS</span>
+        </div>
+      </div>
+
+      <!-- ROW 3: WEEKLY STREAK -->
+      <section class="profile-card">
+        <div class="profile-card-head">
+          <h2 class="profile-card-title">🔥 Racha semanal</h2>
+          <span class="streak-status ${streakCount > 0 ? 'is-active' : ''}">
+            ${streakCount > 0 ? `Racha de ${streakCount} ${streakCount === 1 ? 'día' : 'días'}` : 'Sin racha activa'}
+          </span>
+        </div>
+        <div class="week-strip">
+          ${weekColsHtml}
+        </div>
+      </section>
+
+      <!-- ROW 4: PERFORMANCE CHART & RECENT ATTEMPTS -->
+      <section class="profile-card">
+        <div class="profile-card-head">
+          <h2 class="profile-card-title">📈 Desempeño</h2>
+          <div class="profile-card-head-right">
+            <span class="profile-pill-badge">SIMULACROS</span>
+            ${
+              history.length > 0
+                ? `<button type="button" class="btn btn-ghost btn-sm" data-clear-history>Limpiar</button>`
+                : ''
+            }
+          </div>
+        </div>
+        ${perfContentHtml}
+      </section>
+
+      <!-- ROW 5: 3-MONTH ACTIVITY HEATMAP -->
+      <section class="profile-card">
+        <div class="profile-card-head">
+          <h2 class="profile-card-title">⚡ Actividad</h2>
+          <span class="profile-pill-badge">${activeDaysInWindow} ${activeDaysInWindow === 1 ? 'DÍA' : 'DÍAS'} EN 3 MESES</span>
+        </div>
+        <div class="heatmap-scroll">
+          <div class="heatmap-inner">
+            <div class="heatmap-months-row">
+              <span class="heatmap-day-spacer" aria-hidden="true"></span>
+              <div class="heatmap-months-track">${heatmapMonthsHtml}</div>
+            </div>
+            <div class="heatmap-body">
+              <div class="heatmap-day-labels">
+                ${ROW_LABELS.map((lbl, i) => `<span class="heatmap-day-label">${i % 2 === 0 ? lbl : ''}</span>`).join('')}
+              </div>
+              <div class="heatmap-grid">${heatmapGridHtml}</div>
+            </div>
+          </div>
+        </div>
+        <div class="heatmap-legend">
+          <span>Menos</span>
+          <span class="heatmap-cell level-0" aria-hidden="true"></span>
+          <span class="heatmap-cell level-1" aria-hidden="true"></span>
+          <span class="heatmap-cell level-2" aria-hidden="true"></span>
+          <span class="heatmap-cell level-3" aria-hidden="true"></span>
+          <span>Más</span>
+        </div>
+      </section>
+
+      <!-- ROW 6: LOGROS, DOMINIO DEL CURSO, META DIARIA & RESPALDO -->
+      <section class="profile-card">
+        <div class="profile-card-head">
+          <h2 class="profile-card-title">🏆 Logros</h2>
+          <span class="profile-pill-badge">${unlockedSet.size}/${ACHIEVEMENTS.length}</span>
+        </div>
+        <div class="achievements-grid">
+          ${ACHIEVEMENTS.map((ach) => {
+            const isUnlocked = unlockedSet.has(ach.id);
+            return `
+              <div class="ach-card ${isUnlocked ? 'unlocked' : 'locked'}">
+                <div class="ach-icon">${escapeHtml(ach.icon)}</div>
+                <div class="ach-title">${escapeHtml(ach.title)}</div>
+                <div class="ach-desc">${escapeHtml(ach.desc)}</div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      </section>
+
+      <section class="profile-card">
+        <div class="profile-card-head">
+          <h2 class="profile-card-title">📘 Dominio del curso</h2>
+          <span class="profile-pill-badge">${escapeHtml(course?.shortLabel || course?.title || '')}</span>
+        </div>
+        <div class="profile-mastery-list">
+          ${labs
+            .map((lab) => {
+              const p = Storage.getLabProgress(lab);
+              return `
+                <div class="breakdown-row">
+                  <div class="breakdown-head">
+                    <span>${escapeHtml(lab.icon || '📘')} ${escapeHtml(lab.shortTitle || lab.title)}</span>
+                    <span>${p.mastered}/${p.total} (${p.percent}%)</span>
+                  </div>
+                  <div class="progress-track progress-slim">
+                    <div class="progress-fill" style="width:${p.percent}%;background:${lab.color || 'var(--accent)'}"></div>
+                  </div>
+                </div>
+              `;
+            })
+            .join('')}
+        </div>
+      </section>
+
+      <section class="profile-card">
+        <div class="profile-card-head">
+          <h2 class="profile-card-title">⚙️ Meta diaria y respaldo</h2>
+        </div>
+
+        <div class="profile-goal-row">
+          <span class="profile-goal-label">🎯 Meta diaria de XP</span>
+          <div class="choice-pills">
+            ${[50, 100, 200]
+              .map(
+                (goal) => `
+              <button type="button" class="choice-pill ${state.settings.dailyGoal === goal ? 'active' : ''}" data-set-daily-goal="${goal}">
+                ${goal} XP
+              </button>
+            `
+              )
+              .join('')}
+          </div>
+        </div>
+
+        <div class="profile-backup-block">
+          <div class="profile-kicker" style="margin-bottom:10px;">RESPALDO JSON Y PACKS</div>
+          <div class="data-actions-grid">
+            <button type="button" class="btn btn-surface btn-sm" data-export-progress>⬇️ Exportar JSON</button>
+            <button type="button" class="btn btn-surface btn-sm" data-import-progress>⬆️ Importar JSON</button>
+            <button type="button" class="btn btn-surface btn-sm" data-open-pack-modal>📦 Importar curso/pack</button>
+            <button type="button" class="btn btn-ghost btn-sm profile-reset-btn" data-reset-all>🗑️ Reiniciar progreso</button>
+          </div>
+        </div>
+
+        ${
+          customPacks.length > 0
+            ? `
+          <div style="margin-top:16px;padding-top:14px;border-top:1px solid var(--border);">
+            <div class="profile-kicker" style="margin-bottom:8px;">PACKS PERSONALIZADOS INSTALADOS</div>
+            ${customPacks
+              .map(
+                (pack) => `
+              <div class="custom-pack-item">
+                <div>
+                  <strong>${escapeHtml(pack.icon || '📦')} ${escapeHtml(pack.title)}</strong>
+                  <div style="font-size:0.78rem;color:var(--text-muted);">${pack.type === 'course' || Array.isArray(pack.labs) ? 'Curso completo' : 'Unidad / Lab'} · ID: ${escapeHtml(pack.id)}</div>
+                </div>
+                <button type="button" class="btn btn-ghost btn-sm" style="color:var(--red-text);" data-remove-pack="${escapeHtml(pack.id)}">
+                  Eliminar
+                </button>
+              </div>
+            `
+              )
+              .join('')}
+          </div>
+        `
+            : ''
+        }
+      </section>
+    </div>
   `;
 }
 
@@ -4089,6 +4475,50 @@ function renderProfileView() {
 
 function handleGlobalClick(e) {
   const target = e.target;
+
+  // 0. Close open path popovers & course switcher menus if clicking outside them
+  if (!target.closest('.rail-course-wrap, .mobile-course-wrap')) {
+    closeCourseMenus();
+  }
+  if (
+    AppState.currentView === 'path' &&
+    (AppState.pathDropdownOpen || AppState.quickStudyOpen) &&
+    !target.closest('.unit-switcher-wrap') &&
+    !target.closest('.quick-study-fab-wrap')
+  ) {
+    AppState.pathDropdownOpen = false;
+    AppState.quickStudyOpen = false;
+    renderPathView();
+  }
+
+  // 0a. Toggle quick course-switcher dropdown (desktop / mobile)
+  const toggleCourseBtn = target.closest('[data-toggle-course-menu]');
+  if (toggleCourseBtn) {
+    SoundEngine.playTap();
+    toggleCourseMenu(toggleCourseBtn.dataset.toggleCourseMenu);
+    return;
+  }
+
+  const quickSwitchBtn = target.closest('[data-quick-switch-course]');
+  if (quickSwitchBtn) {
+    const newId = quickSwitchBtn.dataset.quickSwitchCourse;
+    closeCourseMenus();
+    SoundEngine.playTap();
+    const keepViews = new Set(['path', 'exam', 'rapid', 'mistakes', 'flashcards', 'cheatsheet', 'profile']);
+    const targetView = keepViews.has(AppState.currentView) ? AppState.currentView : 'path';
+    if (newId !== Storage.getActiveCourseId()) {
+      selectCourse(newId, { goToPath: false });
+      navigateTo(targetView);
+    }
+    return;
+  }
+
+  // 0b. Open Settings modal
+  if (target.closest('[data-open-settings]')) {
+    SoundEngine.playTap();
+    openSettingsModal();
+    return;
+  }
 
   // 1. Copy code button (Cheatsheet / Code blocks)
   const copyBtn = target.closest('[data-copy-code]');
@@ -4246,9 +4676,26 @@ function handleGlobalClick(e) {
   }
 
   // 6. PATH VIEW actions
+  if (target.closest('[data-toggle-unit-menu]')) {
+    AppState.pathDropdownOpen = !AppState.pathDropdownOpen;
+    AppState.quickStudyOpen = false;
+    SoundEngine.playTap();
+    renderPathView();
+    return;
+  }
+
+  if (target.closest('[data-toggle-quick-study]')) {
+    AppState.quickStudyOpen = !AppState.quickStudyOpen;
+    AppState.pathDropdownOpen = false;
+    SoundEngine.playTap();
+    renderPathView();
+    return;
+  }
+
   const pathScopeBtn = target.closest('[data-path-scope]');
   if (pathScopeBtn) {
     AppState.pathScope = pathScopeBtn.dataset.pathScope;
+    AppState.pathDropdownOpen = false;
     SoundEngine.playTap();
     renderPathView();
     return;
@@ -4700,6 +5147,24 @@ function handleGlobalClick(e) {
       return;
     }
 
+    const exPreset = target.closest('[data-exam-preset]');
+    if (exPreset) {
+      const [fmt, lenStr, minStr] = (exPreset.dataset.examPreset || '').split('|');
+      E.format = fmt || 'mixed';
+      E.scope = 'all';
+      E.length = Number(lenStr) || 15;
+      E.minutes = Number(minStr) || 15;
+      startExamSession();
+      return;
+    }
+
+    if (target.closest('[data-exam-toggle-custom]')) {
+      E.customizeOpen = !E.customizeOpen;
+      SoundEngine.playTap();
+      renderExamView();
+      return;
+    }
+
     const exLen = target.closest('[data-exam-length]');
     if (exLen) {
       E.length = Number(exLen.dataset.examLength);
@@ -5006,6 +5471,16 @@ function handleKeyboardShortcuts(e) {
     return;
   }
 
+  if (e.key === 'Escape') {
+    const anyCourseMenuOpen =
+      !document.getElementById('desktopCourseMenu')?.classList.contains('hidden') ||
+      !document.getElementById('mobileCourseMenu')?.classList.contains('hidden');
+    if (anyCourseMenuOpen) {
+      closeCourseMenus();
+      return;
+    }
+  }
+
   const tag = (document.activeElement?.tagName || '').toLowerCase();
   const isTyping = tag === 'input' || tag === 'textarea' || tag === 'select';
 
@@ -5249,17 +5724,13 @@ function bootstrap() {
   // Hydrate brand mascots
   const deskMascot = document.getElementById('brandMascotDesktop');
   const mobMascot = document.getElementById('brandMascotMobile');
-  if (deskMascot) deskMascot.innerHTML = renderPueBot('happy', 40);
-  if (mobMascot) mobMascot.innerHTML = renderPueBot('happy', 32);
+  if (deskMascot) deskMascot.innerHTML = renderPueBot('happy', 42, { face: true });
+  if (mobMascot) mobMascot.innerHTML = renderPueBot('happy', 34, { face: true });
 
-  // Wire global chrome toggle buttons
-  document.getElementById('btnThemeDesktop')?.addEventListener('click', toggleTheme);
+  // Wire global chrome toggle buttons (mobile topbar)
   document.getElementById('btnThemeMobile')?.addEventListener('click', toggleTheme);
-  document.getElementById('btnSoundDesktop')?.addEventListener('click', toggleSound);
   document.getElementById('btnSoundMobile')?.addEventListener('click', toggleSound);
-  document.getElementById('btnHeartsDesktop')?.addEventListener('click', toggleHeartsMode);
   document.getElementById('btnHeartsMobile')?.addEventListener('click', toggleHeartsMode);
-  document.getElementById('btnStrictDesktop')?.addEventListener('click', toggleStrictWrittenMode);
 
   // Delegated click, input & keyboard handlers
   document.addEventListener('click', handleGlobalClick);
