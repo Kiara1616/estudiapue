@@ -1,5 +1,5 @@
 /**
- * EstudiaPue — localStorage Persistence & Gamification Engine
+ * Estudiape — localStorage Persistence & Gamification Engine
  */
 
 export const STORAGE_KEY = 'estudiapue_state_v1';
@@ -703,7 +703,7 @@ class StorageEngine {
   exportJSON() {
     return JSON.stringify(
       {
-        app: 'EstudiaPue',
+        app: 'Estudiape',
         version: 1,
         exportedAt: new Date().toISOString(),
         data: this._state,
@@ -726,7 +726,7 @@ class StorageEngine {
         payload.settings === undefined &&
         payload.history === undefined
       ) {
-        return { ok: false, error: 'El JSON no corresponde a un respaldo de EstudiaPue.' };
+        return { ok: false, error: 'El JSON no corresponde a un respaldo de Estudiape.' };
       }
 
       this._state = this._syncCalendarRollover(this._normalizeState(payload));

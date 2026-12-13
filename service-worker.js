@@ -1,4 +1,4 @@
-const CACHE_NAME = 'estudiapue-v6';
+const CACHE_NAME = 'estudiapue-v7';
 
 const PRECACHE_URLS = [
   '/',
@@ -19,6 +19,7 @@ const PRECACHE_URLS = [
   '/js/data/ds3.js',
   '/manifest.json',
   '/icons/favicon.svg',
+  '/icons/inti.svg',
   '/icons/icon-192.png',
   '/icons/icon-512.png',
 ];
@@ -108,7 +109,7 @@ async function networkFirst(request) {
       if (fallback) return fallback;
     }
 
-    return new Response('Sin conexión — EstudiaPue', {
+    return new Response('Sin conexión — Estudiape', {
       status: 503,
       statusText: 'Offline',
       headers: { 'Content-Type': 'text/plain; charset=utf-8' },

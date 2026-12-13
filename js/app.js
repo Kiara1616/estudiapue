@@ -1,5 +1,5 @@
 /**
- * EstudiaPue — Main Application Controller
+ * Estudiape — Main Application Controller
  * Gamified Duolingo-style PWA for IA Unidad III (Prompting, LCEL, Chatbots & Agents)
  */
 
@@ -28,7 +28,6 @@ import {
    1. UTILITIES & HELPERS
    ========================================================================== */
 
-const SECTION_ICONS = ['⚡', '💬', '🧩', '🔥', '🛠️', '🚀', '🧠', '🎯'];
 const CONFETTI_COLORS = ['#58cc02', '#1cb0f6', '#ce82ff', '#ff9600', '#ffc800', '#ff4b4b'];
 
 function getQuestionText(q) {
@@ -181,134 +180,8 @@ function renderCodeBlock(code, { copyable = false, label = 'Python · LangChain'
 /**
  * Reactive SVG Mascot: MichiPue (Kawaii Cat: happy | excited | thinking | oops)
  */
-export function renderPueBot(mood = 'happy', size = 64) {
-  const animClass =
-    mood === 'excited'
-      ? 'puebot-excited'
-      : mood === 'oops'
-        ? 'puebot-oops'
-        : 'puebot-float';
-
-  const furFill = mood === 'oops' ? '#ffb84d' : '#ffad33';
-  const furStroke = '#d97706';
-  const stripeFill = '#e07b00';
-  const earInner = '#ff8fa3';
-  const cheekFill = mood === 'oops' ? '#ff6b8b' : '#ff8fa3';
-  const collarFill = mood === 'oops' ? '#1cb0f6' : '#58cc02';
-  const collarStroke = mood === 'oops' ? '#1488c2' : '#46a302';
-
-  let eyesMarkup = `
-    <circle cx="27" cy="37" r="4.6" fill="#1e293b" />
-    <circle cx="45" cy="37" r="4.6" fill="#1e293b" />
-    <circle cx="25.5" cy="35.2" r="1.8" fill="#ffffff" />
-    <circle cx="43.5" cy="35.2" r="1.8" fill="#ffffff" />
-    <circle cx="28.6" cy="38.8" r="0.9" fill="#ffffff" opacity="0.85" />
-    <circle cx="46.6" cy="38.8" r="0.9" fill="#ffffff" opacity="0.85" />
-  `;
-  let mouthMarkup = `
-    <path d="M31.5 44.5 Q33.8 48 36 45 Q38.2 48 40.5 44.5" fill="none" stroke="#6b3410" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
-  `;
-  let extraMarkup = '';
-
-  if (mood === 'excited') {
-    eyesMarkup = `
-      <path d="M22.5 38 Q27 31.5 31.5 38" fill="none" stroke="#1e293b" stroke-width="3" stroke-linecap="round" />
-      <path d="M40.5 38 Q45 31.5 49.5 38" fill="none" stroke="#1e293b" stroke-width="3" stroke-linecap="round" />
-    `;
-    mouthMarkup = `
-      <path d="M31.5 44 Q33.8 47.2 36 44.8 Q38.2 47.2 40.5 44" fill="none" stroke="#6b3410" stroke-width="2.2" stroke-linecap="round" />
-      <path d="M33.2 45.8 Q36 51.5 38.8 45.8 Z" fill="#ff5c8a" />
-    `;
-    extraMarkup = `
-      <path d="M9 17 L11 12 L13 17 L18 19 L13 21 L11 26 L9 21 L4 19 Z" fill="#ffc800" />
-      <circle cx="62" cy="14" r="2.8" fill="#58cc02" />
-      <circle cx="64" cy="24" r="2" fill="#1cb0f6" />
-    `;
-  } else if (mood === 'thinking') {
-    eyesMarkup = `
-      <circle cx="27" cy="36.5" r="4.5" fill="#1e293b" />
-      <circle cx="45" cy="36.5" r="4.5" fill="#1e293b" />
-      <circle cx="28.6" cy="34.8" r="1.7" fill="#ffffff" />
-      <circle cx="46.6" cy="34.8" r="1.7" fill="#ffffff" />
-      <line x1="22" y1="29.5" x2="31" y2="30.5" stroke="#92400e" stroke-width="2.2" stroke-linecap="round" />
-      <line x1="41" y1="30.5" x2="50" y2="28" stroke="#92400e" stroke-width="2.2" stroke-linecap="round" />
-    `;
-    mouthMarkup = `
-      <path d="M33 46 Q36 44.5 39.5 46" fill="none" stroke="#6b3410" stroke-width="2.2" stroke-linecap="round" />
-    `;
-    extraMarkup = `
-      <circle cx="60" cy="17" r="3.4" fill="#1cb0f6" opacity="0.88" />
-      <circle cx="66" cy="10" r="2.1" fill="#1cb0f6" opacity="0.6" />
-    `;
-  } else if (mood === 'oops') {
-    eyesMarkup = `
-      <path d="M23 34 L30 37.5 L23 41" fill="none" stroke="#1e293b" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" />
-      <path d="M49 34 L42 37.5 L49 41" fill="none" stroke="#1e293b" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" />
-    `;
-    mouthMarkup = `
-      <ellipse cx="36" cy="46.8" rx="3.4" ry="2.8" fill="#ff5c8a" stroke="#6b3410" stroke-width="1.6" />
-    `;
-    extraMarkup = `
-      <path d="M58 24 Q61.5 18 58 13 Q54.5 18 58 24 Z" fill="#1cb0f6" />
-    `;
-  }
-
-  return `
-    <svg class="puebot-svg ${animClass}" width="${size}" height="${size}" viewBox="0 0 72 72" aria-hidden="true">
-      ${extraMarkup}
-      <!-- Cute curled tail -->
-      <path d="M56 54 Q67 52 66 40 Q65.5 34 61 35" fill="none" stroke="${furFill}" stroke-width="6" stroke-linecap="round" />
-      <path d="M56 54 Q67 52 66 40 Q65.5 34 61 35" fill="none" stroke="${furStroke}" stroke-width="2" stroke-linecap="round" opacity="0.45" />
-
-      <!-- Pointy Cat Ears -->
-      <path d="M16 32 L13 11 L30 20 Z" fill="${furFill}" stroke="${furStroke}" stroke-width="2.6" stroke-linejoin="round" />
-      <path d="M56 32 L59 11 L42 20 Z" fill="${furFill}" stroke="${furStroke}" stroke-width="2.6" stroke-linejoin="round" />
-      <path d="M18.5 28 L16.8 15.8 L26.8 21.5 Z" fill="${earInner}" />
-      <path d="M53.5 28 L55.2 15.8 L45.2 21.5 Z" fill="${earInner}" />
-
-      <!-- Round Cat Head -->
-      <ellipse cx="36" cy="39" rx="23.5" ry="20.5" fill="${furFill}" stroke="${furStroke}" stroke-width="2.6" />
-
-      <!-- Forehead Tabby Stripes -->
-      <path d="M36 19.5 L36 26 M30.5 20.8 L32 26 M41.5 20.8 L40 26" stroke="${stripeFill}" stroke-width="2.6" stroke-linecap="round" />
-
-      <!-- Soft Cream Muzzle -->
-      <ellipse cx="36" cy="45.5" rx="11.5" ry="7.8" fill="#fff4dc" />
-
-      <!-- Rosy Cheeks -->
-      <ellipse cx="20.5" cy="43.5" rx="3.8" ry="2.3" fill="${cheekFill}" opacity="0.65" />
-      <ellipse cx="51.5" cy="43.5" rx="3.8" ry="2.3" fill="${cheekFill}" opacity="0.65" />
-
-      <!-- Whiskers -->
-      <g stroke="#92400e" stroke-width="1.8" stroke-linecap="round" opacity="0.78">
-        <line x1="8" y1="39.5" x2="17" y2="41" />
-        <line x1="7" y1="44" x2="16.5" y2="44" />
-        <line x1="9" y1="48.5" x2="17.5" y2="46.8" />
-        <line x1="64" y1="39.5" x2="55" y2="41" />
-        <line x1="65" y1="44" x2="55.5" y2="44" />
-        <line x1="63" y1="48.5" x2="54.5" y2="46.8" />
-      </g>
-
-      <!-- Eyes -->
-      ${eyesMarkup}
-
-      <!-- Cute Pink Triangle Nose -->
-      <path d="M33.2 41.2 L38.8 41.2 L36 44.3 Z" fill="#ff5c8a" stroke="#d9386a" stroke-width="1" stroke-linejoin="round" />
-
-      <!-- Mouth -->
-      ${mouthMarkup}
-
-      <!-- EstudiaPue Green Collar & Golden Bell -->
-      <path d="M21 56 Q36 62 51 56" fill="none" stroke="${collarStroke}" stroke-width="6.5" stroke-linecap="round" />
-      <path d="M21 55.5 Q36 61.5 51 55.5" fill="none" stroke="${collarFill}" stroke-width="4.5" stroke-linecap="round" />
-      <circle cx="36" cy="61.5" r="4.6" fill="#ffc800" stroke="#cc8800" stroke-width="1.8" />
-      <circle cx="36" cy="62.2" r="1.2" fill="#92400e" />
-
-      <!-- Little Cat Paws -->
-      <ellipse cx="25" cy="63.5" rx="4.6" ry="3.2" fill="#fff4dc" stroke="${furStroke}" stroke-width="2" />
-      <ellipse cx="47" cy="63.5" rx="4.6" ry="3.2" fill="#fff4dc" stroke="${furStroke}" stroke-width="2" />
-    </svg>
-  `;
+function renderInti(size = 64) {
+  return '<img class="inti-mascot" src="icons/inti.svg" width="' + size + '" height="' + size + '" alt="" />';
 }
 
 function showToast(message, type = 'success', icon = '✨') {
@@ -539,10 +412,10 @@ function syncCourseChrome() {
       .replace(/\bUnidad\s+(\d+)\b/i, 'U$1');
   if (mobName) mobName.textContent = mobLabel.length > 10 ? `${mobLabel.slice(0, 9)}…` : mobLabel;
 
-  document.title = `EstudiaPue — ${course.title}`;
+  document.title = `Estudiape — ${course.title}`;
 }
 
-function selectCourse(courseId, { goToPath = true, silent = false } = {}) {
+function selectCourse(courseId, { goToPath = true } = {}) {
   const target = getCourseById(courseId) || getAllCourses()[0];
   if (!target) return;
 
@@ -567,9 +440,6 @@ function selectCourse(courseId, { goToPath = true, silent = false } = {}) {
   syncCourseChrome();
   syncGlobalStats();
 
-  if (!silent) {
-    showToast(`Curso activo: ${target.title}`, 'success', target.icon || '📚');
-  }
   if (goToPath) {
     navigateTo('path');
   }
@@ -602,135 +472,23 @@ function renderSidebarStats() {
 
   const state = Storage.getState();
   const settings = state.settings;
-  const rankProg = Storage.getNextRankProgress();
-  const courseId = getActiveCourseId();
-  const mistakesCount = getActiveCourseMistakeIds().length;
-  const courseStats = getCourseStats(courseId);
-
   const dailyGoal = settings.dailyGoal || 100;
   const dailyXp = state.dailyXp || 0;
-  const dailyPct = Math.min(100, Math.round((dailyXp / dailyGoal) * 100));
-  const radius = 27;
-  const circumference = 2 * Math.PI * radius;
-  const dashOffset = circumference * (1 - dailyPct / 100);
+  const progress = Math.min(dailyXp, dailyGoal);
 
   container.innerHTML = `
-    <div class="stat-pills-row">
-      <div class="rail-stat-chip ${state.streak > 0 ? 'streak-on' : ''}" title="Racha de días seguidos">
-        <span class="chip-val">🔥 ${state.streak || 0}</span>
-        <span class="chip-lbl">Racha</span>
+    <section class="rail-card study-progress" aria-label="Progreso de estudio">
+      <h2>Tu progreso</h2>
+      <dl>
+        <div><dt>Racha</dt><dd>${state.streak || 0} <small>días</small></dd></div>
+        <div><dt>Experiencia</dt><dd>${state.xp || 0} <small>XP</small></dd></div>
+      </dl>
+      <div class="study-goal">
+        <span>Meta diaria</span>
+        <span>${dailyXp} / ${dailyGoal} XP</span>
       </div>
-      <div class="rail-stat-chip xp-chip" title="Experiencia acumulada">
-        <span class="chip-val">⚡ ${state.xp || 0}</span>
-        <span class="chip-lbl">XP Total</span>
-      </div>
-      <button type="button" class="rail-stat-chip ${settings.heartsMode ? 'hearts-active' : ''}" data-toggle-hearts title="Cambiar entre 5 vidas o práctica infinita">
-        <span class="chip-val">❤️ ${settings.heartsMode ? '5' : '∞'}</span>
-        <span class="chip-lbl">${settings.heartsMode ? 'Desafío' : 'Práctica'}</span>
-      </button>
-    </div>
-
-    <button
-      type="button"
-      class="rail-strict-toggle ${settings.strictWritten ? 'strict-active' : ''}"
-      data-toggle-strict
-      title="Ocultar banco de palabras en preguntas de completar (simula examen escrito real)"
-      aria-pressed="${settings.strictWritten ? 'true' : 'false'}"
-    >
-      <span class="strict-toggle-left">
-        <span aria-hidden="true">✍️</span>
-        <span>Modo Escrito (sin fichas)</span>
-      </span>
-      <span class="strict-toggle-pill">${settings.strictWritten ? 'ON' : 'OFF'}</span>
-    </button>
-
-    <div class="rail-card">
-      <div class="rail-card-title">
-        <span>🎯 Meta diaria</span>
-        <span style="color:var(--green-text)">${dailyPct}%</span>
-      </div>
-      <div class="daily-goal-wrap">
-        <div class="goal-ring-box">
-          <svg class="goal-ring-svg" viewBox="0 0 68 68">
-            <circle class="goal-ring-bg" cx="34" cy="34" r="${radius}" />
-            <circle class="goal-ring-fg" cx="34" cy="34" r="${radius}"
-              stroke-dasharray="${circumference.toFixed(1)}"
-              stroke-dashoffset="${dashOffset.toFixed(1)}" />
-          </svg>
-          <span class="goal-ring-pct">${dailyPct}%</span>
-        </div>
-        <div class="daily-goal-info">
-          <div class="daily-goal-nums">${dailyXp} / ${dailyGoal} XP</div>
-          <div class="daily-goal-sub">
-            ${dailyPct >= 100 ? '¡Meta diaria completada! 🌟' : `Te faltan ${Math.max(0, dailyGoal - dailyXp)} XP hoy`}
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <div class="rail-card">
-      <div class="rail-card-title">
-        <span>🏅 Tu Rango</span>
-        <span style="font-size:0.78rem;color:var(--text-muted)">${state.achievements.length}/${ACHIEVEMENTS.length} logros</span>
-      </div>
-      <div class="rank-row">
-        <span class="rank-icon-bubble" style="border-color:${rankProg.currentRank.color}">${rankProg.currentRank.icon}</span>
-        <div>
-          <div class="rank-title">${escapeHtml(rankProg.currentRank.title)}</div>
-          <div class="rank-sub">
-            ${
-              rankProg.isMax
-                ? '¡Nivel máximo alcanzado!'
-                : `${rankProg.xpToNext} XP para ${escapeHtml(rankProg.nextRank.title)}`
-            }
-          </div>
-        </div>
-      </div>
-      <div class="progress-track">
-        <div class="progress-fill" style="width:${rankProg.percent}%;background:${rankProg.currentRank.color}"></div>
-      </div>
-    </div>
-
-    ${
-      mistakesCount > 0
-        ? `
-      <div class="rail-card" style="border-color:var(--red);background:var(--red-soft)">
-        <div class="rail-card-title" style="color:var(--red-text)">
-          <span>🩹 Cola de Errores</span>
-          <span>${mistakesCount}</span>
-        </div>
-        <p style="font-size:0.84rem;font-weight:700;margin-bottom:12px;">
-          Tienes ${mistakesCount} ${mistakesCount === 1 ? 'pregunta pendiente' : 'preguntas pendientes'} por dominar.
-        </p>
-        <button type="button" class="btn btn-red btn-sm btn-block" data-quick-action="practice-mistakes">
-          Repasar errores ahora
-        </button>
-      </div>
-    `
-        : ''
-    }
-
-    <div class="rail-card">
-      <div class="rail-card-title"><span>⚡ Accesos Rápidos</span></div>
-      <div style="display:flex;flex-direction:column;gap:8px;">
-        ${
-          courseStats.theoryFillCount > 0
-            ? `<button type="button" class="btn btn-purple btn-sm btn-block" data-quick-action="written-drill">
-          ✍️ Examen Escrito (Teoría) <span class="btn-count-pill">${courseStats.theoryFillCount}</span>
-        </button>`
-            : ''
-        }
-        <button type="button" class="btn btn-green btn-sm btn-block" data-quick-action="random-20">
-          🎲 Práctica Aleatoria (20)
-        </button>
-        <button type="button" class="btn btn-blue btn-sm btn-block" data-nav="exam">
-          📝 Nuevo Simulacro
-        </button>
-        <button type="button" class="btn btn-surface btn-sm btn-block" data-nav="cheatsheet">
-          📖 Guía Rápida &amp; Trampas
-        </button>
-      </div>
-    </div>
+      <progress value="${progress}" max="${dailyGoal}" aria-label="Meta diaria"></progress>
+    </section>
   `;
 }
 
@@ -824,7 +582,10 @@ function navigateTo(viewName, { skipSound = false } = {}) {
   document.querySelectorAll('[data-nav]').forEach((btn) => {
     const isNav = btn.classList.contains('nav-item') || btn.classList.contains('tab-item');
     if (isNav) {
-      btn.classList.toggle('active', btn.dataset.nav === viewName);
+      const active = btn.dataset.nav === viewName;
+      btn.classList.toggle('active', active);
+      if (active) btn.setAttribute('aria-current', 'page');
+      else btn.removeAttribute('aria-current');
     }
   });
 
@@ -883,7 +644,7 @@ function renderCoursesView() {
       const isActive = course.id === activeCourseId;
       const stats = getCourseStats(course.id);
       const prog = Storage.getCourseProgress(course);
-      const cColor = course.color || '#58cc02';
+      const cColor = course.color || '#23624f';
       const cDark = course.colorDark || darkenHex(cColor, 34);
       const canRemove = Boolean(course.isCustom && !course.isVirtualImported);
 
@@ -902,17 +663,7 @@ function renderCoursesView() {
             ${course.subtitle ? `<p class="course-card-sub">${escapeHtml(course.subtitle)}</p>` : ''}
           </div>
 
-          <div class="course-stats-row">
-            <span class="course-stat-pill">📘 ${stats.labCount} ${escapeHtml(course.unitLabel || (stats.labCount === 1 ? 'Unidad' : 'Unidades'))}</span>
-            <span class="course-stat-pill">❓ ${stats.totalQuestions} preg.</span>
-            ${
-              stats.theoryFillCount > 0
-                ? `<span class="course-stat-pill pill-theory">✍️ ${stats.theoryFillCount} completar</span>`
-                : `<span class="course-stat-pill">📋 Opción múltiple</span>`
-            }
-            ${stats.codeFillCount > 0 ? `<span class="course-stat-pill">💻 ${stats.codeFillCount} código</span>` : ''}
-            ${stats.flashcardCount > 0 ? `<span class="course-stat-pill">🃏 ${stats.flashcardCount} cartas</span>` : ''}
-          </div>
+          <p class="course-card-sub">${stats.labCount} módulos · ${stats.totalQuestions} preguntas</p>
 
           <div>
             <div class="course-progress-meta">
@@ -927,7 +678,7 @@ function renderCoursesView() {
           <div class="course-card-footer">
             <button
               type="button"
-              class="btn ${isActive ? 'btn-green' : 'btn-blue'} btn-block"
+              class="btn ${isActive ? 'btn-green' : 'btn-surface'} btn-block"
               data-select-course="${escapeHtml(course.id)}"
             >
               ${isActive ? 'Continuar curso →' : 'Abrir curso →'}
@@ -948,32 +699,17 @@ function renderCoursesView() {
       <div class="course-add-header">
         <span class="course-add-icon" aria-hidden="true">+</span>
         <div>
-          <h2 class="course-card-title">Agregar nuevo curso</h2>
-          <p class="course-card-sub">Agrega Sistemas Operativos, Base de Datos, Redes o cualquier materia en minutos.</p>
+          <h2 class="course-card-title">Agregar un curso</h2>
+          <p class="course-card-sub">Importa tus propios módulos y preguntas en un archivo JSON.</p>
         </div>
       </div>
 
-      <ol class="course-add-ways">
-        <li class="course-add-way">
-          <span class="course-way-num">1</span>
-          <div>
-            <strong>Al instante con JSON:</strong> descarga la plantilla de curso, llena tus unidades/preguntas y súbela aquí (se guarda en tu navegador).
-          </div>
-        </li>
-        <li class="course-add-way">
-          <span class="course-way-num">2</span>
-          <div>
-            <strong>Curso fijo en el proyecto:</strong> crea un módulo en <code class="inline-code">js/data/mi-curso.js</code> y regístralo en <code class="inline-code">BUILT_IN_COURSES</code> dentro de <code class="inline-code">js/data/index.js</code>.
-          </div>
-        </li>
-      </ol>
-
       <div class="course-add-actions">
         <button type="button" class="btn btn-surface btn-sm" style="flex:1;" data-download-course-template>
-          📥 Descargar plantilla de Curso JSON
+          Descargar plantilla
         </button>
         <button type="button" class="btn btn-green btn-sm" style="flex:1;" data-import-course-json>
-          📤 Importar Curso JSON
+          Importar curso
         </button>
       </div>
     </article>
@@ -988,10 +724,9 @@ function renderCoursesView() {
     <header class="courses-hub-topbar">
       <div class="courses-hub-topbar-inner">
         <div class="courses-hub-brand">
-          ${renderPueBot('happy', 40)}
+          ${renderInti(40)}
           <div class="brand-text">
-            <span class="brand-name">EstudiaPue</span>
-            <span class="brand-sub">Tu plataforma de estudio</span>
+            <span class="brand-name">Estudiape</span>
           </div>
         </div>
         <div class="courses-hub-actions">
@@ -1005,10 +740,10 @@ function renderCoursesView() {
 
     <div class="courses-hub-body">
       <div class="courses-hub-hero">
-        ${renderPueBot('happy', 74)}
+        ${renderInti(74)}
         <div>
-          <h1 class="courses-hub-hero-title">¡Hola! ¿Qué curso estudiamos hoy?</h1>
-          <p class="courses-hub-hero-sub">Selecciona un curso para abrir su ruta de estudio, exámenes escritos de teoría, simulacros cronometrados, flashcards 3D y guía rápida.</p>
+          <h1 class="courses-hub-hero-title">Mis cursos</h1>
+          <p class="courses-hub-hero-sub">Elige un curso para abrir tu ruta de estudio.</p>
         </div>
       </div>
 
@@ -1024,30 +759,20 @@ function renderCoursesView() {
    6. VIEW 1 — RUTA DE APRENDIZAJE (DUOLINGO SKILL PATH)
    ========================================================================== */
 
-function findNextRecommendedSection() {
-  const courseId = getActiveCourseId();
-  const labs = getLabsForCourse(courseId);
+
+function findNextRecommendedSection(labs, courseId) {
+  let first = null;
   for (const lab of labs) {
-    const sections = Array.isArray(lab.sections) ? lab.sections : [];
-    for (const sec of sections) {
-      const qs = getQuestionsBySection(lab.id, sec.id, courseId);
-      if (qs.length === 0) continue;
-      const mastery = Storage.getSectionMastery(qs);
-      if (mastery.percent < 100) {
-        return { lab, section: sec, questions: qs, mastery };
-      }
+    for (const section of lab.sections || []) {
+      const questions = getQuestionsBySection(lab.id, section.id, courseId);
+      if (!questions.length) continue;
+      const mastery = Storage.getSectionMastery(questions);
+      const entry = { lab, section, mastery };
+      first ??= entry;
+      if (mastery.percent < 100) return entry;
     }
   }
-  const firstLab = labs[0];
-  const firstSec = firstLab?.sections?.[0];
-  return firstLab && firstSec
-    ? {
-        lab: firstLab,
-        section: firstSec,
-        questions: getQuestionsBySection(firstLab.id, firstSec.id, courseId),
-        mastery: Storage.getSectionMastery(getQuestionsBySection(firstLab.id, firstSec.id, courseId)),
-      }
-    : null;
+  return first;
 }
 
 function renderPathView() {
@@ -1056,232 +781,127 @@ function renderPathView() {
 
   const course = getCurrentCourse();
   const courseId = course?.id || DEFAULT_COURSE_ID;
-  const courseLabel = course?.shortLabel || course?.title || 'Curso';
   const labs = getLabsForCourse(courseId);
 
-  if (AppState.pathScope !== 'all' && !labs.some((l) => l.id === AppState.pathScope)) {
+  if (AppState.pathScope !== 'all' && !labs.some((lab) => lab.id === AppState.pathScope)) {
     AppState.pathScope = 'all';
   }
 
-  const visibleLabs =
-    AppState.pathScope === 'all'
-      ? labs
-      : labs.filter((l) => l.id === AppState.pathScope);
-
-  const mistakesCount = getActiveCourseMistakeIds().length;
-  const nextRec = findNextRecommendedSection();
-  const totalQuestions = getAllQuestions('all', courseId).length;
-  const scopeTheoryFillCount = getAllQuestions(AppState.pathScope, courseId).filter(
-    (q) => q.type === 'fill' && getFillSubtype(q) === 'theory'
+  const scope = AppState.pathScope;
+  const visibleLabs = scope === 'all' ? labs : labs.filter((lab) => lab.id === scope);
+  const next = findNextRecommendedSection(visibleLabs, courseId);
+  const theoryCount = getAllQuestions(scope, courseId).filter(
+    (question) => question.type === 'fill' && getFillSubtype(question) === 'theory'
   ).length;
 
-  const filterPillsHtml = `
-    <div class="filter-bar" role="tablist" aria-label="Filtrar por laboratorio">
-      <button type="button" class="filter-pill ${AppState.pathScope === 'all' ? 'active' : ''}" data-path-scope="all">
-        🌟 Todo ${escapeHtml(courseLabel)} (${totalQuestions})
-      </button>
-      ${labs
-        .map((lab) => {
-          const cnt = getAllQuestions(lab.id, courseId).length;
-          return `
-            <button type="button" class="filter-pill ${AppState.pathScope === lab.id ? 'active' : ''}" data-path-scope="${escapeHtml(lab.id)}">
-              ${escapeHtml(lab.icon || '📘')} ${escapeHtml(lab.shortTitle || lab.title)} (${cnt})
-            </button>
-          `;
-        })
-        .join('')}
-      <button type="button" class="filter-pill pill-import" data-open-pack-modal>
-        + Importar pack JSON
-      </button>
-    </div>
-  `;
-
-  const heroHtml = `
-    <div class="hero-card">
-      <div class="hero-mascot">${renderPueBot(mistakesCount > 5 ? 'thinking' : 'happy', 78)}</div>
-      <div class="hero-body">
-        <h1 class="hero-greeting">
-          ${
-            nextRec
-              ? `¡A darle con todo! Siguiente: ${escapeHtml(nextRec.section.title)}`
-              : `¡Bienvenido a ${escapeHtml(course?.title || 'EstudiaPue')}!`
-          }
-        </h1>
-        <p class="hero-sub">
-          ${
-            nextRec
-              ? `${escapeHtml(nextRec.lab.shortTitle)} · ${nextRec.mastery.mastered}/${nextRec.mastery.total} preguntas dominadas en esta lección.`
-              : escapeHtml(course?.subtitle || 'Domina cada tema con práctica gamificada.')
-          }
-        </p>
-        <div class="hero-actions">
-          ${
-            nextRec
-              ? `<button type="button" class="btn btn-green" data-launch-section="${escapeHtml(nextRec.lab.id)}::${escapeHtml(nextRec.section.id)}">
-                  ▶ Continuar donde quedaste
-                 </button>`
-              : ''
-          }
-          <button type="button" class="btn btn-purple" data-quick-action="written-drill" data-written-scope="${escapeHtml(AppState.pathScope)}" title="Practica solo preguntas escritas de teoría (completar conceptos sin fichas: ${scopeTheoryFillCount} disponibles)">
-            ✍️ Examen Escrito (Teoría) <span class="btn-count-pill">${scopeTheoryFillCount}</span>
-          </button>
-          <button type="button" class="btn btn-blue" data-quick-action="random-20">
-            🎲 Práctica Aleatoria (20)
-          </button>
-          ${
-            mistakesCount > 0
-              ? `<button type="button" class="btn btn-red" data-quick-action="practice-mistakes">
-                  🩹 Repasar Errores (${mistakesCount})
-                 </button>`
-              : ''
-          }
-        </div>
-      </div>
-    </div>
-  `;
-
-  let calloutPlaced = false;
-  const unitsHtml = visibleLabs
-    .map((lab) => {
-      const unitColor = lab.color || '#58cc02';
-      const unitDark = lab.colorDark || darkenHex(unitColor, 34);
-      const prog = Storage.getLabProgress(lab);
-      const labQs = getAllQuestions(lab.id, courseId);
-      const labTheoryFillCount = labQs.filter(
-        (q) => q.type === 'fill' && getFillSubtype(q) === 'theory'
-      ).length;
-      const labCodeFillCount = labQs.filter(
-        (q) => q.type === 'fill' && getFillSubtype(q) === 'code'
-      ).length;
-      const sections = Array.isArray(lab.sections) ? lab.sections : [];
-
-      const nodesHtml = sections
-        .map((sec, idx) => {
-          const qs = getQuestionsBySection(lab.id, sec.id, courseId);
-          const mastery = Storage.getSectionMastery(qs);
-          const posClass = `pos-${idx % 7}`;
-          const radius = 40;
-          const circ = 2 * Math.PI * radius;
-          const offset = circ * (1 - mastery.percent / 100);
-          const icon = sec.icon || SECTION_ICONS[idx % SECTION_ICONS.length];
-
-          let showCallout = false;
-          if (!calloutPlaced && mastery.percent < 100 && qs.length > 0) {
-            showCallout = true;
-            calloutPlaced = true;
-          }
-
-          const starsHtml = [1, 2, 3]
-            .map((s) => `<span class="${mastery.stars >= s ? 'star-on' : 'star-off'}">★</span>`)
-            .join('');
-
-          return `
-            <div class="path-node-row ${posClass}" style="--node-color:${unitColor};--node-dark:${unitDark};">
-              <div class="path-node-wrap">
-                ${showCallout ? `<span class="node-start-callout">EMPEZAR</span>` : ''}
-                <svg class="node-ring-svg" viewBox="0 0 92 92">
-                  <circle class="node-ring-track" cx="46" cy="46" r="${radius}" />
-                  <circle class="node-ring-progress" cx="46" cy="46" r="${radius}"
-                    stroke-dasharray="${circ.toFixed(1)}"
-                    stroke-dashoffset="${offset.toFixed(1)}" />
-                </svg>
-                <button
-                  type="button"
-                  class="path-node-btn"
-                  data-launch-section="${escapeHtml(lab.id)}::${escapeHtml(sec.id)}"
-                  title="${escapeHtml(sec.description || sec.title)}"
-                  aria-label="Iniciar lección ${escapeHtml(sec.title)}"
-                >
-                  ${escapeHtml(icon)}
-                </button>
-              </div>
-              <div class="node-meta">
-                <div class="node-stars" aria-label="${mastery.stars} de 3 estrellas">${starsHtml}</div>
-                <div class="node-label">${escapeHtml(sec.title)}</div>
-                <div class="node-count">${mastery.mastered}/${mastery.total} dominadas</div>
-              </div>
-            </div>
-          `;
-        })
-        .join('');
-
-      const bossPosClass = `pos-${sections.length % 7}`;
-      const bossHtml = `
-        <div class="path-node-row ${bossPosClass}" style="--node-color:#ffc800;--node-dark:#e5a800;">
-          <div class="path-node-wrap">
-            <svg class="node-ring-svg" viewBox="0 0 92 92">
-              <circle class="node-ring-track" cx="46" cy="46" r="40" />
-              <circle class="node-ring-progress" cx="46" cy="46" r="40"
-                stroke-dasharray="${(2 * Math.PI * 40).toFixed(1)}"
-                stroke-dashoffset="${(2 * Math.PI * 40 * (1 - prog.percent / 100)).toFixed(1)}" />
-            </svg>
-            <button
-              type="button"
-              class="path-node-btn node-boss"
-              data-launch-boss="${escapeHtml(lab.id)}"
-              title="Reto Final mixto del ${escapeHtml(lab.shortTitle)}"
-              aria-label="Reto Final del ${escapeHtml(lab.shortTitle)}"
-            >
-              👑
-            </button>
-          </div>
-          <div class="node-meta">
-            <div class="node-label">👑 Reto Final del Lab</div>
-            <div class="node-count">Mix de preguntas · ${escapeHtml(lab.shortTitle)}</div>
-          </div>
-        </div>
-      `;
-
+  const units = visibleLabs.map((lab) => {
+    const id = escapeHtml(lab.id);
+    const progress = Storage.getLabProgress(lab);
+    const questions = getAllQuestions(lab.id, courseId);
+    const theory = questions.filter((q) => q.type === 'fill' && getFillSubtype(q) === 'theory').length;
+    const code = questions.filter((q) => q.type === 'fill' && getFillSubtype(q) === 'code').length;
+    const sections = (lab.sections || []).map((section, index) => {
+      const mastery = Storage.getSectionMastery(getQuestionsBySection(lab.id, section.id, courseId));
+      const recommended = next?.lab.id === lab.id && next?.section.id === section.id && mastery.percent < 100;
       return `
-        <article class="unit-block">
-          <div class="unit-banner" style="--unit-color:${unitColor};--unit-dark:${unitDark};">
-            <div class="unit-banner-info">
-              <span class="unit-kicker">${escapeHtml(lab.icon || '📘')} ${escapeHtml(lab.shortTitle || lab.id)}</span>
-              <h2 class="unit-title">${escapeHtml(lab.title)}</h2>
-              ${lab.subtitle ? `<p class="unit-subtitle">${escapeHtml(lab.subtitle)}</p>` : ''}
-              <div class="unit-progress-row">
-                <div class="unit-progress-track">
-                  <div class="unit-progress-fill" style="width:${prog.percent}%"></div>
-                </div>
-                <span class="unit-progress-text">${prog.mastered}/${prog.total} dominadas (${prog.percent}%)</span>
-              </div>
-            </div>
-            <div class="unit-banner-actions">
-              <button type="button" class="unit-practice-btn" data-launch-lab="${escapeHtml(lab.id)}">
-                ▶ Practicar todo el Lab
-              </button>
-              ${
-                labTheoryFillCount > 0
-                  ? `<button type="button" class="unit-practice-btn unit-written-btn" data-launch-lab-written="${escapeHtml(lab.id)}" title="Practicar las ${labTheoryFillCount} preguntas escritas de teoría de este Lab sin fichas">
-                      ✍️ Escrito Teoría (${labTheoryFillCount})
-                    </button>`
-                  : labCodeFillCount > 0
-                    ? `<button type="button" class="unit-practice-btn unit-written-btn" data-launch-lab-written-code="${escapeHtml(lab.id)}" title="Practicar las ${labCodeFillCount} preguntas escritas de código de este Lab sin fichas">
-                        💻 Escrito Código (${labCodeFillCount})
-                      </button>`
-                    : ''
-              }
-            </div>
+        <li>
+          <button type="button" class="study-node ${recommended ? 'is-next' : ''} ${mastery.percent === 100 ? 'is-complete' : ''}"
+            data-launch-section="${id}::${escapeHtml(section.id)}" ${mastery.total ? '' : 'disabled'}>
+            <span class="study-step" aria-hidden="true">${mastery.percent === 100 ? '✓' : index + 1}</span>
+            <span class="study-node-copy">
+              <strong>${escapeHtml(section.title)}</strong>
+              <small>${mastery.mastered} de ${mastery.total} dominadas${recommended ? ' · Siguiente' : ''}</small>
+            </span>
+            ${mastery.stars > 0
+              ? `<span class="study-stars" role="img" aria-label="${mastery.stars} de 3 estrellas">${[1, 2, 3].map((star) =>
+                  `<span aria-hidden="true" class="${star <= mastery.stars ? 'star-on' : 'star-off'}">★</span>`
+                ).join('')}</span>`
+              : '<span class="study-arrow" aria-hidden="true">›</span>'}
+          </button>
+        </li>`;
+    }).join('');
+
+    return `
+      <article class="study-unit">
+        <header class="study-unit-header">
+          <div>
+            <p class="study-eyebrow">${escapeHtml(lab.shortTitle || lab.id)}</p>
+            <h2>${escapeHtml(lab.title)}</h2>
           </div>
-          <div class="skill-path">
-            ${nodesHtml}
-            ${bossHtml}
+          <details class="study-menu unit-menu">
+            <summary>Practicar</summary>
+            <div class="study-menu-list">
+              <button type="button" data-launch-lab="${id}">Todo el módulo</button>
+              ${theory ? `<button type="button" data-launch-lab-written="${id}">Teoría escrita (${theory})</button>` : ''}
+              ${!theory && code ? `<button type="button" data-launch-lab-written-code="${id}">Código escrito (${code})</button>` : ''}
+            </div>
+          </details>
+          <div class="study-unit-progress">
+            <progress value="${progress.percent}" max="100" aria-label="Avance del módulo"></progress>
+            <span>${progress.mastered} / ${progress.total} dominadas</span>
           </div>
-        </article>
-      `;
-    })
-    .join('');
+        </header>
+        <ol class="study-timeline">
+          ${sections}
+          <li>
+            <button type="button" class="study-node" data-launch-boss="${id}">
+              <span class="study-step study-final" aria-hidden="true">🏆</span>
+              <span class="study-node-copy"><strong>Reto final</strong><small>Preguntas mixtas</small></span>
+              <span class="study-arrow" aria-hidden="true">›</span>
+            </button>
+          </li>
+        </ol>
+      </article>`;
+  }).join('');
 
   container.innerHTML = `
-    ${filterPillsHtml}
-    ${heroHtml}
-    ${unitsHtml}
+    <header class="study-toolbar">
+      <div>
+        <p class="study-eyebrow">${escapeHtml(course?.title || 'Estudiape')}</p>
+        <h1>Ruta de estudio</h1>
+      </div>
+      <label class="study-filter">
+        <span>Módulo</span>
+        <select id="studyScope">
+          <option value="all">Todos los módulos</option>
+          ${labs.map((lab) => `<option value="${escapeHtml(lab.id)}" ${lab.id === scope ? 'selected' : ''}>${escapeHtml(lab.shortTitle || lab.title)}</option>`).join('')}
+        </select>
+      </label>
+    </header>
+    <section class="study-hero">
+      <div class="study-hero-copy">
+        <p class="study-eyebrow">${next?.mastery.percent === 100 ? 'Vuelve a practicar' : 'Tu próxima lección'}</p>
+        <h2>${escapeHtml(next?.section.title || 'Elige un módulo para practicar')}</h2>
+        ${next ? `
+          <p>${escapeHtml(next.lab.shortTitle)} · ${next.mastery.mastered} de ${next.mastery.total} dominadas</p>
+          <button class="study-continue" type="button"
+            data-launch-section="${escapeHtml(next.lab.id)}::${escapeHtml(next.section.id)}">${next.mastery.percent === 100 ? 'Repasar lección' : 'Continuar'} <span aria-hidden="true">→</span></button>` : ''}
+      </div>
+      <div class="study-hero-art" role="img" aria-label="Inti, la llama de Estudiape, leyendo">
+        ${renderInti(156)}
+      </div>
+    </section>
+    <div class="study-path-heading">
+      <h2>Lecciones</h2>
+      <details class="study-menu path-menu">
+        <summary>Más prácticas</summary>
+        <div class="study-menu-list">
+          <button type="button" data-quick-action="random-20">Práctica aleatoria (20)</button>
+          ${theoryCount ? `<button type="button" data-quick-action="written-drill" data-written-scope="${escapeHtml(scope)}">Teoría escrita (${theoryCount})</button>` : ''}
+          <button type="button" data-open-pack-modal>Importar pack JSON</button>
+        </div>
+      </details>
+    </div>
+    ${units}
   `;
+
+  container.querySelector('#studyScope').addEventListener('change', (event) => {
+    AppState.pathScope = event.target.value;
+    renderPathView();
+    container.querySelector('#studyScope').focus();
+  });
 }
 
-/* ==========================================================================
-   7. VIEW 2 — LECCIÓN GAMIFICADA 1 A 1 (ALL 5 QUESTION TYPES)
-   ========================================================================== */
 
 function initQuestionRuntime(q) {
   const rt = {
@@ -1646,7 +1266,7 @@ function renderLessonView() {
       <div class="feedback-drawer ${rt.isCorrect ? 'is-correct' : 'is-wrong'}" role="status">
         <div class="feedback-inner">
           <div class="feedback-content">
-            <div>${renderPueBot(rt.isCorrect ? 'excited' : 'oops', 58)}</div>
+            <div>${renderInti(58)}</div>
             <div>
               <div class="feedback-heading">
                 <span>${rt.isCorrect ? '¡Excelente!' : '¡Casi! Revisa la solución'}</span>
@@ -1837,7 +1457,7 @@ function openOutOfHeartsModal() {
     title: '💔 ¡Te quedaste sin vidas!',
     bodyHtml: `
       <div style="display:flex;align-items:center;gap:14px;">
-        ${renderPueBot('oops', 66)}
+        ${renderInti(66)}
         <p>En el Modo Desafío tienes 5 vidas por lección. Puedes cambiar a <strong>Práctica ∞</strong> para continuar justo donde estabas o volver a la Ruta.</p>
       </div>
     `,
@@ -2020,7 +1640,7 @@ function renderResultsView() {
     <div class="results-shell">
       <div class="confetti-layer" aria-hidden="true">${confettiHtml}</div>
       <div class="results-card">
-        <div class="results-mascot">${renderPueBot(R.accuracy >= 70 ? 'excited' : 'happy', 96)}</div>
+        <div class="results-mascot">${renderInti(96)}</div>
         <h1 class="results-title">${headline}</h1>
         <p class="results-subtitle">
           ${escapeHtml(R.scopeLabel)} · ${R.correct}/${R.total} correctas en ${formatDuration(R.durationSec)}
@@ -2383,7 +2003,7 @@ function renderRapidView() {
     questions.length === 0
       ? `
       <div class="empty-state">
-        ${renderPueBot('thinking', 72)}
+        ${renderInti(72)}
         <div class="empty-title">No hay preguntas con esos filtros</div>
         <div class="empty-sub">Prueba limpiando la búsqueda o seleccionando otro laboratorio o dificultad.</div>
       </div>
@@ -3264,7 +2884,7 @@ function renderExamView() {
   container.innerHTML = `
     <div class="exam-report-hero">
       <div style="display:flex;justify-content:center;margin-bottom:10px;">
-        ${renderPueBot(R.passed ? 'excited' : 'oops', 86)}
+        ${renderInti(86)}
       </div>
       <div class="exam-stamp ${R.passed ? 'stamp-pass' : 'stamp-fail'}">
         ${R.passed ? '✅ APROBADO' : '❌ POR REFORZAR'}
@@ -3369,7 +2989,7 @@ function renderMistakesView() {
         <p class="view-subtitle">Cada pregunta fallada llega aquí hasta que la aciertes 2 veces seguidas.</p>
       </div>
       <div class="empty-state">
-        ${renderPueBot('excited', 88)}
+        ${renderInti(88)}
         <div class="empty-title">¡Cola de errores limpia! 🎉</div>
         <div class="empty-sub">No tienes preguntas pendientes por reforzar. Sigue practicando en la Ruta o prueba un Simulacro de Examen.</div>
         <button type="button" class="btn btn-green" style="margin-top:8px;" data-nav="path">🗺️ Ir a la Ruta</button>
@@ -3434,7 +3054,7 @@ function renderMistakesView() {
 
     <div class="mistakes-banner">
       <div style="display:flex;align-items:center;gap:14px;">
-        ${renderPueBot('thinking', 64)}
+        ${renderInti(64)}
         <div>
           <div style="font-size:1.1rem;font-weight:900;color:var(--red-text);">
             ${mistakeQs.length} ${mistakeQs.length === 1 ? 'pregunta esperando revancha' : 'preguntas esperando revancha'}
@@ -3529,7 +3149,7 @@ function renderFlashcardsView() {
       !card
         ? `
       <div class="empty-state">
-        ${renderPueBot('happy', 76)}
+        ${renderInti(76)}
         <div class="empty-title">No hay tarjetas en este filtro</div>
         <div class="empty-sub">Cambia el filtro de estado o selecciona otro laboratorio para seguir estudiando.</div>
       </div>
@@ -3638,7 +3258,7 @@ function renderCheatsheetView() {
         items.length === 0
           ? `
         <div class="empty-state">
-          ${renderPueBot('thinking', 72)}
+          ${renderInti(72)}
           <div class="empty-title">Sin coincidencias</div>
           <div class="empty-sub">Intenta con otro término como "batch", "LCEL", "system" o "Pydantic".</div>
         </div>
@@ -3934,12 +3554,12 @@ function renderProfileView() {
   container.innerHTML = `
     <div class="view-header">
       <h1 class="view-title">🏆 Perfil, Logros e Historial</h1>
-      <p class="view-subtitle">Tu avance en <strong>${escapeHtml(course?.title || 'EstudiaPue')}</strong>, medallas desbloqueadas y gestión de respaldos.</p>
+      <p class="view-subtitle">Tu avance en <strong>${escapeHtml(course?.title || 'Estudiape')}</strong>, medallas desbloqueadas y gestión de respaldos.</p>
     </div>
 
     <section class="profile-section">
       <div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:16px;">
-        ${renderPueBot('happy', 74)}
+        ${renderInti(74)}
         <div style="flex:1;min-width:210px;">
           <div style="font-size:0.8rem;font-weight:900;text-transform:uppercase;color:var(--text-muted);">Rango Actual</div>
           <div style="font-size:1.45rem;font-weight:900;color:var(--text-strong);">
@@ -4089,6 +3709,10 @@ function renderProfileView() {
 
 function handleGlobalClick(e) {
   const target = e.target;
+  const currentMenu = target.closest('.study-menu');
+  document.querySelectorAll('.study-menu[open]').forEach((menu) => {
+    if (menu !== currentMenu || target.closest('.study-menu-list button')) menu.open = false;
+  });
 
   // 1. Copy code button (Cheatsheet / Code blocks)
   const copyBtn = target.closest('[data-copy-code]');
@@ -4215,7 +3839,7 @@ function handleGlobalClick(e) {
           onClick: () => {
             Storage.removeCustomPack(cId);
             if (Storage.getActiveCourseId() === cId) {
-              selectCourse(DEFAULT_COURSE_ID, { goToPath: false, silent: true });
+              selectCourse(DEFAULT_COURSE_ID, { goToPath: false });
             }
             SoundEngine.playTap();
             syncGlobalStats();
@@ -4246,13 +3870,7 @@ function handleGlobalClick(e) {
   }
 
   // 6. PATH VIEW actions
-  const pathScopeBtn = target.closest('[data-path-scope]');
-  if (pathScopeBtn) {
-    AppState.pathScope = pathScopeBtn.dataset.pathScope;
-    SoundEngine.playTap();
-    renderPathView();
-    return;
-  }
+
 
   const secBtn = target.closest('[data-launch-section]');
   if (secBtn) {
@@ -4967,7 +4585,7 @@ function handleGlobalClick(e) {
     Storage.removeCustomPack(packId);
     if (AppState.pathScope === packId) AppState.pathScope = 'all';
     if (!getCourseById(Storage.getActiveCourseId())) {
-      selectCourse(DEFAULT_COURSE_ID, { goToPath: false, silent: true });
+      selectCourse(DEFAULT_COURSE_ID, { goToPath: false });
     }
     SoundEngine.playTap();
     syncGlobalStats();
@@ -5160,7 +4778,7 @@ function wireFileImports() {
           if (check.kind === 'course') {
             Storage.addCustomPack(check.pack);
             SoundEngine.playFanfare();
-            selectCourse(check.pack.id, { goToPath: AppState.currentView !== 'courses', silent: true });
+            selectCourse(check.pack.id, { goToPath: AppState.currentView !== 'courses' });
             showToast(`Curso "${check.pack.title}" importado a Mis Cursos`, 'gold', check.pack.icon || '📚');
             if (AppState.currentView === 'courses') renderCoursesView();
             else if (AppState.currentView === 'profile') renderProfileView();
@@ -5249,8 +4867,8 @@ function bootstrap() {
   // Hydrate brand mascots
   const deskMascot = document.getElementById('brandMascotDesktop');
   const mobMascot = document.getElementById('brandMascotMobile');
-  if (deskMascot) deskMascot.innerHTML = renderPueBot('happy', 40);
-  if (mobMascot) mobMascot.innerHTML = renderPueBot('happy', 32);
+  if (deskMascot) deskMascot.innerHTML = renderInti(40);
+  if (mobMascot) mobMascot.innerHTML = renderInti(32);
 
   // Wire global chrome toggle buttons
   document.getElementById('btnThemeDesktop')?.addEventListener('click', toggleTheme);
@@ -5269,7 +4887,15 @@ function bootstrap() {
       AppState.rapid.fillDrafts[qid] = e.target.value;
     }
   });
-  document.addEventListener('keydown', handleKeyboardShortcuts);
+  document.addEventListener('keydown', (event) => {
+    const menu = event.target.closest('.study-menu[open]');
+    if (event.key === 'Escape' && menu) {
+      menu.open = false;
+      menu.querySelector('summary').focus();
+      return;
+    }
+    handleKeyboardShortcuts(event);
+  });
 
   // File imports & SW
   wireFileImports();

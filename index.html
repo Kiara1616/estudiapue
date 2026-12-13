@@ -3,15 +3,15 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>EstudiaPue — Plataforma de Estudio Gamificada Multi-Curso</title>
+  <title>Estudiape — Plataforma de Estudio Gamificada Multi-Curso</title>
   <meta
     name="description"
-    content="PWA gamificada estilo Duolingo con 5 cursos universitarios: Inteligencia Artificial (U3), Sistemas Operativos, SO 2 U3 y Desafíos del Perú."
+    content="Estudia con rutas por curso, prácticas y simulacros."
   />
   <meta name="theme-color" content="#58cc02" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-  <meta name="apple-mobile-web-app-title" content="EstudiaPue" />
+  <meta name="apple-mobile-web-app-title" content="Estudiape" />
 
   <link rel="manifest" href="manifest.json" />
   <link rel="icon" type="image/svg+xml" href="icons/favicon.svg" />
@@ -47,7 +47,7 @@
       <button type="button" class="brand-btn" data-nav="courses" aria-label="Volver a Mis Cursos">
         <span class="brand-mascot" id="brandMascotDesktop"></span>
         <span class="brand-text">
-          <span class="brand-name">EstudiaPue</span>
+          <span class="brand-name">Estudiape</span>
           <span class="brand-sub" id="brandCourseSub">IA · Unidad III</span>
         </span>
       </button>
@@ -60,58 +60,60 @@
 
       <nav class="rail-nav">
         <button type="button" class="nav-item active" data-nav="path">
-          <span class="nav-icon" aria-hidden="true">🗺️</span>
+          <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 17l5-5 4 3 7-8 M15 7h5v5"/></svg></span>
           <span class="nav-label">Ruta</span>
         </button>
         <button type="button" class="nav-item" data-nav="rapid">
-          <span class="nav-icon" aria-hidden="true">⚡</span>
-          <span class="nav-label">Modo Rápido</span>
+          <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2l-8 12h6l-1 8 9-12h-6z"/></svg></span>
+          <span class="nav-label">Práctica rápida</span>
         </button>
         <button type="button" class="nav-item" data-nav="exam">
-          <span class="nav-icon" aria-hidden="true">📝</span>
+          <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4h12v16H6z M9 8h6 M9 12h6 M9 16h4"/></svg></span>
           <span class="nav-label">Simulacro</span>
         </button>
         <button type="button" class="nav-item" data-nav="mistakes">
-          <span class="nav-icon" aria-hidden="true">🩹</span>
-          <span class="nav-label">Errores</span>
+          <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 1 1 2 5 M4 12V6m0 6h6"/></svg></span>
+          <span class="nav-label">Repaso</span>
           <span class="nav-badge hidden" id="navMistakesBadge">0</span>
         </button>
-        <button type="button" class="nav-item" data-nav="flashcards">
-          <span class="nav-icon" aria-hidden="true">🃏</span>
-          <span class="nav-label">Flashcards 3D</span>
-        </button>
-        <button type="button" class="nav-item" data-nav="cheatsheet">
-          <span class="nav-icon" aria-hidden="true">📖</span>
-          <span class="nav-label">Guía Rápida</span>
-        </button>
+        <details class="study-menu rail-menu">
+          <summary>Recursos</summary>
+          <div class="study-menu-list">
+            <button class="nav-item" type="button" data-nav="flashcards">Flashcards</button>
+            <button class="nav-item" type="button" data-nav="cheatsheet">Guía rápida</button>
+          </div>
+        </details>
         <button type="button" class="nav-item" data-nav="profile">
-          <span class="nav-icon" aria-hidden="true">🏆</span>
+          <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 8a4 4 0 1 0 8 0 4 4 0 1 0-8 0 M5 21v-2a7 5 0 0 1 14 0v2"/></svg></span>
           <span class="nav-label">Perfil</span>
         </button>
       </nav>
 
-      <div class="rail-footer" aria-label="Preferencias rápidas">
+      <details class="study-menu rail-settings">
+        <summary>Ajustes</summary>
+        <div class="study-menu-list">
         <button type="button" class="rail-util-icon-btn" id="btnThemeDesktop" title="Cambiar tema claro/oscuro" aria-label="Cambiar tema">
-          <span class="util-icon" id="themeIconDesktop">🌙</span>
+          <span class="util-icon" id="themeIconDesktop">🌙</span> Tema
         </button>
         <button type="button" class="rail-util-icon-btn" id="btnSoundDesktop" title="Activar o silenciar sonidos" aria-label="Alternar sonido">
-          <span class="util-icon" id="soundIconDesktop">🔊</span>
+          <span class="util-icon" id="soundIconDesktop">🔊</span> Sonido
         </button>
         <button type="button" class="rail-util-icon-btn" id="btnHeartsDesktop" title="Alternar modo desafío con 5 vidas" aria-label="Alternar modo vidas">
-          <span class="util-icon" id="heartsIconDesktop">❤️</span>
+          <span class="util-icon" id="heartsIconDesktop">❤️</span> Modo vidas
         </button>
         <button type="button" class="rail-util-icon-btn" id="btnStrictDesktop" title="Modo Escrito estricto (ocultar fichas en completar)" aria-label="Alternar modo escrito estricto">
-          <span class="util-icon" id="strictIconDesktop">✍️</span>
+          <span class="util-icon" id="strictIconDesktop">✍️</span> Modo escrito
         </button>
-      </div>
+        </div>
+      </details>
     </aside>
 
     <!-- ==================== MOBILE STICKY TOPBAR ==================== -->
     <header class="mobile-topbar">
       <div class="mobile-brand-group">
-        <button type="button" class="mobile-brand" data-nav="path" aria-label="Inicio EstudiaPue">
+        <button type="button" class="mobile-brand" data-nav="path" aria-label="Inicio Estudiape">
           <span class="mobile-brand-icon" id="brandMascotMobile"></span>
-          <span class="mobile-brand-name">EstudiaPue</span>
+          <span class="mobile-brand-name">Estudiape</span>
         </button>
         <button type="button" class="mobile-course-pill" id="mobileCoursePill" data-nav="courses" title="Mis Cursos — cambiar curso" aria-label="Cambiar de curso">
           <span id="mobileCourseIcon" aria-hidden="true">🤖</span>
@@ -132,17 +134,17 @@
         </button>
       </div>
 
-      <div class="mobile-actions">
-        <button type="button" class="icon-circle-btn" data-nav="cheatsheet" title="Guía Rápida" aria-label="Guía Rápida">
-          📖
-        </button>
-        <button type="button" class="icon-circle-btn" id="btnSoundMobile" title="Sonido" aria-label="Alternar sonido">
-          🔊
-        </button>
-        <button type="button" class="icon-circle-btn" id="btnThemeMobile" title="Tema" aria-label="Alternar tema">
-          🌙
-        </button>
-      </div>
+      <details class="study-menu mobile-menu">
+        <summary>Más</summary>
+        <div class="study-menu-list">
+          <button type="button" class="nav-item" data-nav="flashcards">Flashcards</button>
+          <button type="button" class="nav-item" data-nav="cheatsheet">Guía rápida</button>
+          <button type="button" data-toggle-theme>Tema claro u oscuro</button>
+          <button type="button" data-toggle-sound>Alternar sonido</button>
+          <button type="button" data-toggle-hearts>Alternar modo vidas</button>
+          <button type="button" data-toggle-strict>Alternar modo escrito</button>
+        </div>
+      </details>
     </header>
 
     <!-- ==================== MAIN ARENA ==================== -->
@@ -167,30 +169,26 @@
     <!-- ==================== MOBILE FIXED BOTTOM TAB BAR ==================== -->
     <nav class="mobile-tabbar" aria-label="Navegación móvil">
       <button type="button" class="tab-item active" data-nav="path">
-        <span class="tab-icon" aria-hidden="true">🗺️</span>
+        <span class="tab-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 17l5-5 4 3 7-8 M15 7h5v5"/></svg></span>
         <span class="tab-label">Ruta</span>
       </button>
       <button type="button" class="tab-item" data-nav="rapid">
-        <span class="tab-icon" aria-hidden="true">⚡</span>
-        <span class="tab-label">Rápido</span>
+        <span class="tab-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2l-8 12h6l-1 8 9-12h-6z"/></svg></span>
+        <span class="tab-label">Práctica</span>
       </button>
       <button type="button" class="tab-item" data-nav="exam">
-        <span class="tab-icon" aria-hidden="true">📝</span>
-        <span class="tab-label">Examen</span>
+        <span class="tab-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4h12v16H6z M9 8h6 M9 12h6 M9 16h4"/></svg></span>
+        <span class="tab-label">Simulacro</span>
       </button>
       <button type="button" class="tab-item" data-nav="mistakes">
         <span class="tab-icon-wrap">
-          <span class="tab-icon" aria-hidden="true">🩹</span>
+          <span class="tab-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 1 1 2 5 M4 12V6m0 6h6"/></svg></span>
           <span class="tab-badge hidden" id="mobMistakesBadge">0</span>
         </span>
-        <span class="tab-label">Errores</span>
-      </button>
-      <button type="button" class="tab-item" data-nav="flashcards">
-        <span class="tab-icon" aria-hidden="true">🃏</span>
-        <span class="tab-label">Cartas</span>
+        <span class="tab-label">Repaso</span>
       </button>
       <button type="button" class="tab-item" data-nav="profile">
-        <span class="tab-icon" aria-hidden="true">🏆</span>
+        <span class="tab-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 8a4 4 0 1 0 8 0 4 4 0 1 0-8 0 M5 21v-2a7 5 0 0 1 14 0v2"/></svg></span>
         <span class="tab-label">Perfil</span>
       </button>
     </nav>
@@ -201,7 +199,7 @@
   <div id="toastStack" class="toast-stack" aria-live="polite"></div>
 
   <div id="swUpdateToast" class="sw-toast hidden" role="status">
-    <span class="sw-toast-text">✨ Nueva versión de EstudiaPue disponible</span>
+    <span class="sw-toast-text">✨ Nueva versión de Estudiape disponible</span>
     <div class="sw-toast-actions">
       <button type="button" class="btn btn-green btn-sm" id="btnSwUpdate">Actualizar</button>
       <button type="button" class="btn btn-ghost btn-sm" id="btnSwDismiss" aria-label="Cerrar">✕</button>

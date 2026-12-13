@@ -1,65 +1,37 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" role="img" aria-label="MichiPue — Mascota Gato de EstudiaPue">
-  <defs>
-    <linearGradient id="bgGrad" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#6ce010"/>
-      <stop offset="100%" stop-color="#46a302"/>
-    </linearGradient>
-    <linearGradient id="furGrad" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#ffc14d"/>
-      <stop offset="100%" stop-color="#ff9d1c"/>
-    </linearGradient>
-  </defs>
-
-  <!-- Rounded Badge Background -->
-  <rect x="4" y="4" width="120" height="120" rx="28" fill="url(#bgGrad)"/>
-  <rect x="4" y="4" width="120" height="120" rx="28" fill="none" stroke="#3b8a00" stroke-width="4"/>
-
-  <!-- Pointy Cat Ears -->
-  <path d="M29 56 L23 19 L54 36 Z" fill="url(#furGrad)" stroke="#c96a00" stroke-width="4" stroke-linejoin="round"/>
-  <path d="M99 56 L105 19 L74 36 Z" fill="url(#furGrad)" stroke="#c96a00" stroke-width="4" stroke-linejoin="round"/>
-  <path d="M34 50 L30 28 L49 38 Z" fill="#ff8fa3"/>
-  <path d="M94 50 L98 28 L79 38 Z" fill="#ff8fa3"/>
-
-  <!-- Cat Head -->
-  <ellipse cx="64" cy="69" rx="40" ry="35" fill="url(#furGrad)" stroke="#c96a00" stroke-width="4"/>
-
-  <!-- Tabby Forehead Stripes -->
-  <path d="M64 36 L64 47 M54 38 L57 47 M74 38 L71 47" stroke="#d97200" stroke-width="4.5" stroke-linecap="round"/>
-
-  <!-- Soft Cream Muzzle -->
-  <ellipse cx="64" cy="80" rx="20" ry="13.5" fill="#fff4dc"/>
-
-  <!-- Rosy Cheeks -->
-  <ellipse cx="37" cy="77" rx="6.5" ry="4" fill="#ff8fa3" opacity="0.7"/>
-  <ellipse cx="91" cy="77" rx="6.5" ry="4" fill="#ff8fa3" opacity="0.7"/>
-
-  <!-- Whiskers -->
-  <g stroke="#7c2d12" stroke-width="3" stroke-linecap="round" opacity="0.82">
-    <line x1="16" y1="69" x2="32" y2="72"/>
-    <line x1="14" y1="77" x2="31" y2="77"/>
-    <line x1="17" y1="85" x2="32" y2="82"/>
-    <line x1="112" y1="69" x2="96" y2="72"/>
-    <line x1="114" y1="77" x2="97" y2="77"/>
-    <line x1="111" y1="85" x2="96" y2="82"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 280 280"><title>Estudiape · Inti</title><path fill="#e3efe7" d="M0 0h280v280H0z"/><g transform="translate(35 38) scale(.75)"><ellipse cx="144" cy="229" rx="91" ry="12" fill="#6149a9" opacity=".12"/>
+  <g fill="none" stroke="#a38ae6" stroke-width="3" stroke-linecap="round">
+    <path d="M43 83v16m-8-8h16M225 37v16m-8-8h16"/>
+    <path d="M237 97v10m-5-5h10" opacity=".7"/>
   </g>
-
-  <!-- Big Glossy Cat Eyes -->
-  <circle cx="48" cy="65" r="8.2" fill="#1e293b"/>
-  <circle cx="80" cy="65" r="8.2" fill="#1e293b"/>
-  <circle cx="45.2" cy="61.8" r="3.1" fill="#ffffff"/>
-  <circle cx="77.2" cy="61.8" r="3.1" fill="#ffffff"/>
-  <circle cx="50.8" cy="68.2" r="1.5" fill="#ffffff" opacity="0.85"/>
-  <circle cx="82.8" cy="68.2" r="1.5" fill="#ffffff" opacity="0.85"/>
-
-  <!-- Pink Nose -->
-  <path d="M59 72.5 L69 72.5 L64 78.2 Z" fill="#ff5c8a" stroke="#d9386a" stroke-width="1.6" stroke-linejoin="round"/>
-
-  <!-- Cute Cat Smile (:3) -->
-  <path d="M56 79 Q60 85 64 80 Q68 85 72 79" fill="none" stroke="#6b3410" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
-
-  <!-- Green Collar & Gold Bell -->
-  <path d="M38 99 Q64 109 90 99" fill="none" stroke="#2d6e00" stroke-width="9" stroke-linecap="round"/>
-  <path d="M38 98.5 Q64 108.5 90 98.5" fill="none" stroke="#58cc02" stroke-width="6" stroke-linecap="round"/>
-  <circle cx="64" cy="108" r="7.5" fill="#ffc800" stroke="#cc8800" stroke-width="2.5"/>
-  <circle cx="64" cy="109.2" r="2" fill="#7c2d12"/>
-</svg>
+  <circle cx="59" cy="54" r="3" fill="#e6a860"/>
+  <circle cx="254" cy="72" r="3" fill="#c7b4f6"/>
+  <path d="M184 184c12-1 21-9 23-17 10 1 15 10 12 18-4 13-18 19-34 16z" fill="#dfb38d" stroke="#624858" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M119 120h46l2 37c14 4 20 13 21 23 8 5 11 14 6 22 1 14-17 25-49 25-34 0-55-9-55-22-5-10-1-18 3-21 0-12 8-22 23-27z" fill="#f2d5ad" stroke="#624858" stroke-width="4"/>
+  <path d="M119 153c7 4 14 2 19-2 6 6 17 6 26 2m-58 16c6 4 12 4 17 0m39 0c6 4 12 4 17 0" fill="none" stroke="#c69a78" stroke-width="2.5" stroke-linecap="round"/>
+  <path d="M110 214c-11-7-29-2-31 8-1 7 8 10 19 10 14 0 23-6 21-12m45 0c8-8 25-9 32 0 7 10-10 14-23 12-9-1-14-6-9-12z" fill="#a67c70" stroke="#624858" stroke-width="4" stroke-linecap="round"/>
+  <g transform="translate(8 -13) scale(.944 1)">
+  <path d="M104 80c-7-15-24-34-18-58 2-9 7-8 11-1 7 11 23 21 28 50m32-1c4-26 21-36 28-51 3-6 8-5 10 3 7 23-10 45-17 57" fill="#e8c49e" stroke="#624858" stroke-width="4" stroke-linecap="round"/>
+  <path d="M109 66c-7-12-16-23-17-38 6 8 17 17 23 35m52 3c5-16 15-26 22-40 1 16-9 32-15 41" fill="#e9aeab"/>
+  <path d="M141 154c-13 4-25 3-31-2l1-13h63l2 12c-5 5-12 7-22 6l13 20-11-4-9 5z" fill="#8064cc" stroke="#624858" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M143 60c10-8 21-6 25 4 13-2 20 6 17 15 10 9 12 20 10 30-3 24-22 40-53 40-29 0-52-14-55-38-2-11 2-23 12-32-2-11 7-18 18-16 6-11 19-12 26-3z" fill="#f2d5ad" stroke="#624858" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M111 123c0-12 12-21 30-21s31 9 31 22c0 13-12 20-30 20-19 0-31-8-31-21z" fill="#fff0d5"/>
+  <path d="M106 85c4-4 10-5 15-2m37 0c5-3 11-2 15 2" fill="none" stroke="#785564" stroke-width="3" stroke-linecap="round"/>
+  <path d="M130 100c6-5 13-5 19 0m-49-1-10-2m89 2 11-2" fill="none" stroke="#493956" stroke-width="3"/>
+  <g fill="#faf0ff" fill-opacity=".35" stroke="#493956" stroke-width="3">
+    <rect x="100" y="91" width="31" height="23" rx="10"/>
+    <rect x="148" y="91" width="31" height="23" rx="10"/>
+  </g>
+  <g fill="#382a42">
+    <ellipse cx="117" cy="102" rx="3.6" ry="4.8"/>
+    <ellipse cx="162" cy="102" rx="3.6" ry="4.8"/>
+  </g>
+  <path d="M135 117c2-2 10-2 12 0 1 2-4 6-6 6s-7-4-6-6z" fill="#714755"/>
+  <path d="M141 123c0 5-6 8-10 5m10-5c1 5 7 8 11 4" fill="none" stroke="#714755" stroke-width="2" stroke-linecap="round"/>
+  <path d="M100 118h4m-3 5h4m73-5h4m-5 5h4" fill="none" stroke="#d78d85" stroke-width="2.5" stroke-linecap="round"/>
+  </g>
+  <path d="M84 166c25-5 43-1 57 9 15-10 33-14 57-9l-7 39c-19-3-35 0-50 8-14-8-31-11-50-8z" fill="#fff7ea" stroke="#594484" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M82 172c23-3 42 1 59 10 16-9 35-13 60-10l-8 37c-19-3-34 0-52 9-17-9-34-12-52-9z" fill="#916de1" stroke="#594484" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M141 182v35" stroke="#594484" stroke-width="3"/>
+  <path d="M151 193l12-5m-11 12 8-3" fill="none" stroke="#efe4ff" stroke-width="2.5" stroke-linecap="round"/>
+  <path d="M88 179c9 0 14 6 12 11-2 5-8 7-14 4-6-3-7-11 2-15zm106 0c-9 0-14 6-12 11 2 5 8 7 14 4 6-3 7-11-2-15z" fill="#dfaa88" stroke="#624858" stroke-width="3"/>
+</g></svg>

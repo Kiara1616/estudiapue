@@ -1,10 +1,10 @@
-# EstudiaPue 🐱⚡
+# Estudiape
 
-> **Plataforma web PWA estilo Duolingo Multi-Curso para dominar tus exámenes universitarios**
+> **Plataforma de estudio para cursos universitarios**
 
 [![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https://github.com/Kiara1616/estudiapue)
 
-**EstudiaPue** evoluciona la experiencia de estudio de `examen-so` integrando **todos sus cursos existentes** junto con **Inteligencia Artificial · Unidad III** en una plataforma moderna, responsive para celular (`0px` overflow) y 100% offline-ready, construida con **HTML5, CSS3 y JavaScript ES6 modular (cero build tools, despliegue instantáneo en Vercel)**.
+**Estudiape** evoluciona la experiencia de estudio de `examen-so` integrando **todos sus cursos existentes** junto con **Inteligencia Artificial · Unidad III** en una plataforma moderna, responsive para celular (`0px` overflow) y 100% offline-ready, construida con **HTML5, CSS3 y JavaScript ES6 modular (cero build tools, despliegue instantáneo en Vercel)**.
 
 ---
 
@@ -23,7 +23,7 @@
 ## ✨ Características principales
 
 * **📚 Pantalla inicial "Mis Cursos":** Entrada limpia y centrada para elegir tu materia o importar cursos nuevos en JSON sin tocar código.
-* **🗺️ Ruta de Aprendizaje estilo Duolingo:** Unidades y nodos con progreso, estrellas de maestría (`0–3 ★`), Reto Final (`👑 Boss Node`) y mascota gatito reactiva **MichiPue**.
+* **Ruta de estudio:** Lecciones ordenadas por módulo, progreso, reto final e **Inti**, la llama andina que acompaña el estudio.
 * **🧩 5 Mecánicas Interactivas:** Selección múltiple, Verdadero/Falso, Completar escrito (Teoría y Código con tolerancia de tildes/mayúsculas y banco opcional de fichas), Ordenar pipeline y Emparejar conceptos.
 * **✍️ Modo Examen Escrito Estricto (Sin fichas):** Especializado para exámenes escritos de completar teoría/comandos desde cero, con botón opcional de fichas de ayuda.
 * **🎮 6 Modos de Estudio:** Ruta Gamificada (1 a 1), Modo Rápido (todas a la vez con filtros), Simulacro Cronometrado (Solo Escrito Teoría / Código / Mixto), Repasar Errores (graduación tras 2 aciertos), Flashcards 3D y Guía Rápida.

@@ -1,13 +1,13 @@
 {
-  "name": "EstudiaPue — Plataforma Multi-Curso",
-  "short_name": "EstudiaPue",
+  "name": "Estudiape — Plataforma Multi-Curso",
+  "short_name": "Estudiape",
   "description": "PWA gamificada estilo Duolingo para estudiar Inteligencia Artificial, Sistemas Operativos, SO 2 U3 y Desafíos del Perú.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait-primary",
   "theme_color": "#58cc02",
-  "background_color": "#ffffff",
+  "background_color": "#f8f8f2",
   "lang": "es",
   "categories": ["education"],
   "icons": [
