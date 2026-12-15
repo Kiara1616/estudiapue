@@ -10,6 +10,7 @@ import { SO_COURSE_LABS } from './so.js';
 import { SO_U3_COURSE_LABS } from './so_u3.js';
 import { DS_COURSE_LABS } from './ds.js';
 import { DS3_COURSE_LABS } from './ds3.js';
+import { ESTADISTICA_U3_LABS } from './estadistica_u3.js';
 import { Storage } from '../storage.js';
 
 export const DEFAULT_COURSE_ID = 'ia-u3';
@@ -89,6 +90,20 @@ export const BUILT_IN_COURSES = [
     unitLabel: 'Bloques',
     isBuiltIn: true,
     labs: DS3_COURSE_LABS,
+  },
+  {
+    id: 'estadistica-u3',
+    title: 'Estadística · U3',
+    subtitle: 'Pearson, Spearman, regresión, árboles y redes neuronales',
+    shortLabel: 'Estadística · U3',
+    mobileLabel: 'Estad. · U3',
+    icon: '📊',
+    color: '#168c87',
+    colorDark: '#10716d',
+    tag: '6 Temas',
+    unitLabel: 'Temas',
+    isBuiltIn: true,
+    labs: ESTADISTICA_U3_LABS,
   },
 ];
 
