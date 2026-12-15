@@ -1,4 +1,4 @@
-const CACHE_NAME = 'estudiapue-v8';
+const CACHE_NAME = 'estudiapue-v9';
 
 const PRECACHE_URLS = [
   '/',
@@ -17,6 +17,7 @@ const PRECACHE_URLS = [
   '/js/data/so_u3.js',
   '/js/data/ds.js',
   '/js/data/ds3.js',
+  '/js/data/estadistica_u3.js',
   '/manifest.json',
   '/icons/favicon-fox.png',
   '/icons/icon-192.png',
